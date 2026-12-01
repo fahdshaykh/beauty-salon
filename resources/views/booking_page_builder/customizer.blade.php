@@ -129,9 +129,14 @@
 
                                     <div class="form-group">
                                         <label class="font-weight-bold">Hero Banner Background Image</label>
-                                        <input type="file" name="banner_image" id="banner_image_input" class="form-control-file">
+                                        <input type="file" name="banner_image" id="banner_image_input" class="form-control-file" accept="image/jpeg,image/png,image/jpg,image/webp">
                                         <div class="mt-2 {{ $setting->banner_image ? '' : 'd-none' }}" id="bannerPreviewWrap">
-                                            <img id="bannerPreviewImg" src="{{ $setting->banner_image ? asset($setting->banner_image) : '' }}" alt="Banner" width="160" class="img-thumbnail rounded">
+                                            <div class="d-inline-flex align-items-end flex-wrap" style="gap: 10px;">
+                                                <img id="bannerPreviewImg" src="{{ $setting->banner_image ? asset($setting->banner_image) : '' }}" alt="Banner" width="160" class="img-thumbnail rounded">
+                                                <button type="button" id="btnRemoveBannerImage" class="btn btn-sm btn-outline-danger font-weight-bold">
+                                                    <i class="fas fa-trash-alt mr-1"></i> Remove Image
+                                                </button>
+                                            </div>
                                         </div>
                                     </div>
 
@@ -149,7 +154,7 @@
 
                                     <div class="form-group mb-4">
                                         <label class="font-weight-bold">Allowed Service Delivery Modes</label>
-                                        <select name="allowed_service_modes" class="form-control">
+                                        <select name="allowed_service_modes" class="js-example-basic-single w-100">
                                             <option value="both" {{ $setting->allowed_service_modes == 'both' ? 'selected' : '' }}>Both In-Facility & Home/On-Site Services</option>
                                             <option value="in_shop" {{ $setting->allowed_service_modes == 'in_shop' ? 'selected' : '' }}>In-Facility / Shop Only</option>
                                             <option value="home_service" {{ $setting->allowed_service_modes == 'home_service' ? 'selected' : '' }}>Home / Field On-Site Service Only</option>
@@ -306,6 +311,50 @@
             }
         });
 
+        $('#btnRemoveBannerImage').on('click', function () {
+            var $btn = $(this);
+            var originalHtml = $btn.html();
+            $btn.prop('disabled', true).html('<i class="fas fa-spinner fa-spin mr-1"></i> Removing...');
+
+            $.ajax({
+                url: "{{ route('booking_page.remove_banner') }}",
+                type: 'POST',
+                headers: {
+                    'Accept': 'application/json',
+                    'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content') || $('input[name="_token"]').first().val()
+                },
+                success: function (res) {
+                    $btn.prop('disabled', false).html(originalHtml);
+                    $('#bannerPreviewImg').attr('src', '');
+                    $('#bannerPreviewWrap').addClass('d-none');
+                    $('#banner_image_input').val('');
+
+                    var msg = (res && res.success) ? res.success : 'Hero banner image removed successfully!';
+                    if (typeof showSuccessToast === 'function') {
+                        showSuccessToast(msg);
+                    } else if (typeof iziToast !== 'undefined') {
+                        iziToast.success({ title: 'Success!', message: msg, position: 'bottomCenter' });
+                    }
+
+                    var iframe = document.getElementById('mobileLivePreviewIframe');
+                    if (iframe) {
+                        iframe.src = basePublicUrl + '?v=' + Date.now();
+                    }
+                },
+                error: function (xhr) {
+                    $btn.prop('disabled', false).html(originalHtml);
+                    var errMsg = (xhr.responseJSON && xhr.responseJSON.message) ? xhr.responseJSON.message : 'Failed to remove banner image.';
+                    if (typeof showDangerToast === 'function') {
+                        showDangerToast(errMsg);
+                    } else if (typeof iziToast !== 'undefined') {
+                        iziToast.error({ title: 'Error', message: errMsg, position: 'bottomCenter' });
+                    } else {
+                        alert(errMsg);
+                    }
+                }
+            });
+        });
+
         $(document).on('submit', '.ajax-customizer-form', function (e) {
             e.preventDefault();
             var $form = $(this);
@@ -348,6 +397,10 @@
                     if (res && res.banner_url) {
                         $('#bannerPreviewImg').attr('src', res.banner_url);
                         $('#bannerPreviewWrap').removeClass('d-none');
+                        $('#banner_image_input').val('');
+                    } else if (res && res.section === 'branding' && res.banner_url === null) {
+                        $('#bannerPreviewImg').attr('src', '');
+                        $('#bannerPreviewWrap').addClass('d-none');
                         $('#banner_image_input').val('');
                     }
 

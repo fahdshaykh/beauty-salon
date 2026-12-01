@@ -77,11 +77,11 @@ class BookingPageCustomizerController extends Controller
                 $data['about_text'] = $request->about_text;
             }
 
-            if ($request->hasFile('banner_image')) {
-                $file = $request->file('banner_image');
-                $filename = 'banner_' . $companyId . '_' . time() . '.' . $file->getClientOriginalExtension();
-                $file->move(public_path('uploads/banners'), $filename);
-                $data['banner_image'] = 'uploads/banners/' . $filename;
+            if ($request->boolean('remove_banner_image')) {
+                $this->deleteBannerFile($setting->banner_image);
+                $data['banner_image'] = null;
+            } elseif ($request->hasFile('banner_image')) {
+                $data['banner_image'] = $this->replaceBannerFile($request->file('banner_image'), $companyId, $setting->banner_image);
             }
         } elseif ($section === 'modes') {
             $request->validate([
@@ -153,11 +153,11 @@ class BookingPageCustomizerController extends Controller
                 $data['layout_blocks'] = $request->layout_blocks;
             }
 
-            if ($request->hasFile('banner_image')) {
-                $file = $request->file('banner_image');
-                $filename = 'banner_' . $companyId . '_' . time() . '.' . $file->getClientOriginalExtension();
-                $file->move(public_path('uploads/banners'), $filename);
-                $data['banner_image'] = 'uploads/banners/' . $filename;
+            if ($request->boolean('remove_banner_image')) {
+                $this->deleteBannerFile($setting->banner_image);
+                $data['banner_image'] = null;
+            } elseif ($request->hasFile('banner_image')) {
+                $data['banner_image'] = $this->replaceBannerFile($request->file('banner_image'), $companyId, $setting->banner_image);
             }
         }
 
@@ -178,6 +178,53 @@ class BookingPageCustomizerController extends Controller
         }
 
         return back()->with('success', 'Booking Page settings updated successfully!');
+    }
+
+    /**
+     * Remove the hero banner background image immediately via AJAX.
+     */
+    public function removeBanner(Request $request)
+    {
+        $companyId = auth()->user()->company_id;
+        $setting   = BookingPageSetting::where('company_id', $companyId)->firstOrFail();
+
+        $this->deleteBannerFile($setting->banner_image);
+        $setting->update(['banner_image' => null]);
+
+        if ($request->ajax() || $request->wantsJson()) {
+            return response()->json([
+                'success'    => 'Hero banner image removed successfully!',
+                'public_url' => url('/book/' . $setting->slug),
+                'banner_url' => null,
+            ]);
+        }
+
+        return back()->with('success', 'Hero banner image removed successfully!');
+    }
+
+    /**
+     * Store a new hero banner image and delete the previous file if present.
+     */
+    protected function replaceBannerFile($file, int $companyId, ?string $oldPath): string
+    {
+        $this->deleteBannerFile($oldPath);
+        $filename = 'banner_' . $companyId . '_' . time() . '.' . $file->getClientOriginalExtension();
+        $file->move(public_path('uploads/banners'), $filename);
+        return 'uploads/banners/' . $filename;
+    }
+
+    /**
+     * Delete a stored banner file from public directory safely.
+     */
+    protected function deleteBannerFile(?string $relativePath): void
+    {
+        if (empty($relativePath)) {
+            return;
+        }
+        $fullPath = public_path($relativePath);
+        if (file_exists($fullPath) && is_file($fullPath)) {
+            @unlink($fullPath);
+        }
     }
 
     /**

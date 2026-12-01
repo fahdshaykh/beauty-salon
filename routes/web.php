@@ -525,6 +525,7 @@ Route::middleware(['auth', 'company'])->group(function () {
     // ── Booking Page Customizer (Builder) ──
     Route::get('/booking-page/customizer', [BookingPageCustomizerController::class, 'index'])->name('booking_page.customizer');
     Route::post('/booking-page/customizer/save', [BookingPageCustomizerController::class, 'save'])->name('booking_page.save');
+    Route::post('/booking-page/customizer/remove-banner', [BookingPageCustomizerController::class, 'removeBanner'])->name('booking_page.remove_banner');
     Route::post('/booking-page/ai-settings', [BookingPageCustomizerController::class, 'saveAiSettings'])->name('booking_page.ai_settings');
 
     // ── Booking Automations Hub ──
