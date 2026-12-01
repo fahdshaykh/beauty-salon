@@ -281,15 +281,43 @@ class PublicBookingService
             return $booking;
         });
 
-        // 4. Trigger Instant Confirmation Automation
-        $this->automationService->trigger('booking_confirmed', $booking);
+        // 4. Check if Advance Payment is enabled & configured for public bookings
+        $paymentSetting = \App\Models\PaymentSetting::where('company_id', $companyId)->first();
+
+        $requiresAdvance = false;
+        $advanceAmount = 0.00;
+
+        if ($paymentSetting && $paymentSetting->is_enabled && $paymentSetting->isAnyGatewayEnabled()) {
+            $advanceAmount = $paymentSetting->calculateAdvanceAmount((float)$booking->total_price);
+            if ($advanceAmount > 0) {
+                $requiresAdvance = true;
+                $booking->update([
+                    'advance_amount' => $advanceAmount,
+                    'amount_pending' => (float)$booking->total_price,
+                    'amount_paid'    => 0.00,
+                    'payment_status' => 'unpaid',
+                ]);
+            }
+        }
+
+        if ($requiresAdvance) {
+            $redirectUrl = url('/book/' . ($data['company_slug'] ?? '') . '/payment/' . $booking->invoice);
+            $message = 'Booking registered! Please proceed to advance payment.';
+        } else {
+            // Trigger Instant Confirmation Automation
+            $this->automationService->trigger('booking_confirmed', $booking);
+            $redirectUrl = url('/book/' . ($data['company_slug'] ?? '') . '/confirmed/' . $booking->invoice);
+            $message = 'Your appointment has been successfully booked!';
+        }
 
         return [
-            'success'      => true,
-            'booking'      => $booking,
-            'invoice'      => $booking->invoice,
-            'redirect_url' => url('/book/' . ($data['company_slug'] ?? '') . '/confirmed/' . $booking->invoice),
-            'message'      => 'Your appointment has been successfully booked!',
+            'success'          => true,
+            'booking'          => $booking,
+            'invoice'          => $booking->invoice,
+            'requires_payment' => $requiresAdvance,
+            'advance_amount'   => $advanceAmount,
+            'redirect_url'     => $redirectUrl,
+            'message'          => $message,
         ];
     }
 

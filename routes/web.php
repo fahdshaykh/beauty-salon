@@ -33,8 +33,10 @@ use App\Http\Controllers\{
     SupplierPaymentController,
     EmployeeController,
     PublicBookingController,
+    PublicBookingPaymentController,
     BookingPageCustomizerController,
     BookingAutomationController,
+    BookingPaymentSettingController,
     AwardController,
     BookingController,
     CalendarController,
@@ -110,6 +112,13 @@ Route::get('/book/{slug}/slots', [PublicBookingController::class, 'getSlots'])->
 Route::post('/book/{slug}/submit', [PublicBookingController::class, 'submit'])->name('public_booking.submit');
 Route::get('/book/{slug}/confirmed/{invoice}', [PublicBookingController::class, 'confirmed'])->name('public_booking.confirmed');
 Route::post('/book/{slug}/ai-assistant', [PublicBookingController::class, 'aiChat'])->name('public_booking.ai');
+
+// Public Booking Advance Payment Routes
+Route::get('/book/{slug}/payment/{invoice}', [PublicBookingPaymentController::class, 'show'])->name('public_booking.payment');
+Route::post('/book/{slug}/payment/{invoice}/stripe', [PublicBookingPaymentController::class, 'stripeCheckout'])->name('public_booking.payment.stripe');
+Route::get('/book/{slug}/payment/{invoice}/stripe-success', [PublicBookingPaymentController::class, 'stripeSuccess'])->name('public_booking.payment.stripe_success');
+Route::post('/book/{slug}/payment/{invoice}/paypal/create-order', [PublicBookingPaymentController::class, 'paypalCreateOrder'])->name('public_booking.payment.paypal_create');
+Route::post('/book/{slug}/payment/{invoice}/paypal/capture-order', [PublicBookingPaymentController::class, 'paypalCaptureOrder'])->name('public_booking.payment.paypal_capture');
 
 Route::get('sms-invoice-mail/{id}/{company}', [MailController::class, 'sms_invoice_mail'])->name('sms.invoice.mail');
 Route::get('optout/{companyid}/{customerid}/{opt}', [MarketingController::class, 'emailoptout'])
@@ -520,6 +529,11 @@ Route::middleware(['auth', 'company'])->group(function () {
     // ── Booking Automations Hub ──
     Route::get('/booking-automations', [BookingAutomationController::class, 'index'])->name('booking_automations.index');
     Route::post('/booking-automations/{event}', [BookingAutomationController::class, 'update'])->name('booking_automations.update');
+
+    // ── Booking Payment Gateways & Deposit Settings ──
+    Route::get('/booking-payment-settings', [BookingPaymentSettingController::class, 'index'])->name('booking_payment_settings.index');
+    Route::post('/booking-payment-settings', [BookingPaymentSettingController::class, 'update'])->name('booking_payment_settings.update');
+    Route::post('/booking-payment-settings/toggle-status', [BookingPaymentSettingController::class, 'toggleStatus'])->name('booking_payment_settings.toggle_status');
 
     Route::resource('tickets', TicketController::class);
 

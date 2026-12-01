@@ -29,6 +29,11 @@ class Company extends Model
         return $this->hasMany(\App\Models\BookingAutomation::class, 'company_id');
     }
 
+    public function paymentSetting()
+    {
+        return $this->hasOne(\App\Models\PaymentSetting::class, 'company_id');
+    }
+
     public function currentLimits()
     {
         $currentMonth = now()->format('Y-m');

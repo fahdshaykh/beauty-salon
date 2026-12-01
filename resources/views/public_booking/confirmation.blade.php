@@ -112,6 +112,12 @@
         <h3 class="font-weight-bold mb-1">Appointment Confirmed!</h3>
         <p class="text-muted">Thank you, {{ optional($booking->customer)->first_name }}. Your booking reference is <strong>#{{ $booking->invoice }}</strong></p>
 
+        @if(session('payment_success') || request()->has('paid'))
+            <div class="alert alert-success border-0 shadow-sm py-2 px-3 mb-3 small" style="border-radius: 10px;">
+                <i class="fas fa-check-circle mr-1"></i> {{ session('payment_success') ?: 'Advance deposit payment received successfully!' }}
+            </div>
+        @endif
+
         <!-- Booking Details Box -->
         <div class="booking-details-box">
             <div class="detail-row">
@@ -148,6 +154,23 @@
                 <span class="detail-label">Total Amount</span>
                 <span class="detail-value text-success">${{ number_format($booking->total_price, 2) }}</span>
             </div>
+            @if($booking->amount_paid > 0)
+            <div class="detail-row">
+                <span class="detail-label">Advance Paid</span>
+                <span class="detail-value text-success font-weight-bold">
+                    <i class="fas fa-check-circle mr-1"></i> ${{ number_format($booking->amount_paid, 2) }}
+                    @if($booking->payment_instrument)
+                        <span class="badge badge-light border text-capitalize ml-1">{{ $booking->payment_instrument }}</span>
+                    @endif
+                </span>
+            </div>
+            @if($booking->amount_pending > 0)
+            <div class="detail-row">
+                <span class="detail-label">Balance Due at Venue</span>
+                <span class="detail-value text-muted">${{ number_format($booking->amount_pending, 2) }}</span>
+            </div>
+            @endif
+            @endif
         </div>
 
         <!-- Add to Calendar Links -->

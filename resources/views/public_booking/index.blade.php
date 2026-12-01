@@ -31,10 +31,9 @@
         .booking-hero {
             background: linear-gradient(135deg, var(--primary) 0%, var(--primary-hover) 100%);
             color: #ffffff;
-            padding: 44px 20px 68px;
+            padding: 38px 20px 34px;
             text-align: center;
             position: relative;
-            z-index: 1;
         }
 
         @if($setting->banner_image)
@@ -50,7 +49,6 @@
             align-items: center;
             gap: 6px;
             background: rgba(255, 255, 255, 0.2);
-            backdrop-filter: blur(8px);
             padding: 6px 16px;
             border-radius: 30px;
             font-size: 13px;
@@ -60,10 +58,23 @@
 
         .booking-container {
             max-width: 900px;
-            margin: -40px auto 0;
+            margin: 24px auto 0;
             padding: 0 16px;
             position: relative;
-            z-index: 10;
+        }
+
+        @media (max-width: 576px) {
+            .booking-hero {
+                padding: 28px 16px 24px;
+            }
+            .booking-container {
+                margin: 16px auto 0;
+                padding: 0 12px;
+            }
+            .booking-card {
+                padding: 16px;
+                border-radius: 12px;
+            }
         }
 
         .booking-card {

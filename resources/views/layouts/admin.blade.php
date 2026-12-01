@@ -600,6 +600,7 @@
                         @php
                             $isBookingCustomizer = request()->routeIs('booking_page.*');
                             $isBookingAutomations = request()->routeIs('booking_automations.*');
+                            $isBookingPaymentSettings = request()->routeIs('booking_payment_settings.*');
                             $isBookings =
                                 request()->is('service-bookings*') ||
                                 request()->is('service_bookings*') ||
@@ -607,7 +608,8 @@
                                 request()->is('show-job-detail*') ||
                                 request()->routeIs('service-bookings.*') ||
                                 $isBookingCustomizer ||
-                                $isBookingAutomations;
+                                $isBookingAutomations ||
+                                $isBookingPaymentSettings;
                             $isBookingsCreate =
                                 request()->routeIs(
                                     'service-bookings.create',
@@ -616,7 +618,7 @@
                                 ) ||
                                 request()->is('service-bookings/*create*') ||
                                 request()->is('get-booking-date*');
-                            $isBookingsList = $isBookings && !$isBookingsCreate && !$isBookingCustomizer && !$isBookingAutomations;
+                            $isBookingsList = $isBookings && !$isBookingsCreate && !$isBookingCustomizer && !$isBookingAutomations && !$isBookingPaymentSettings;
                         @endphp
                         <li class="nav-item {{ $isBookings ? 'active' : '' }}">
 
@@ -650,6 +652,9 @@
 
                                     <li class="nav-item"><a class="nav-link {{ $isBookingAutomations ? 'active' : '' }}"
                                             href="{{ route('booking_automations.index') }}">Booking Automations</a></li>
+
+                                    <li class="nav-item"><a class="nav-link {{ $isBookingPaymentSettings ? 'active' : '' }}"
+                                            href="{{ route('booking_payment_settings.index') }}">Payment Gateways</a></li>
 
                                 </ul>
 

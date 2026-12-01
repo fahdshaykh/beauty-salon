@@ -2743,3 +2743,332 @@ Stack trace:
 [2026-11-27 07:03:09] local.INFO: Automation Email dispatched to arshad@user.com: Booking Confirmation - Beauty Salon  
 [2026-11-27 12:11:07] local.INFO: [DEV/MOCK] Automation SMS to 0725374515: Hi Sarah Jenkins Test, your booking for hair cutting on 28 Nov, 2026 at 09:00 AM is confirmed! Tracking: http://localhost:8000/book/beauty-salon/confirmed/28  
 [2026-11-27 12:11:12] local.INFO: Automation Email dispatched to test_portal_1795763467@example.com: Booking Confirmation - Beauty Salon  
+[2026-11-27 15:16:12] local.ERROR: SQLSTATE[42S22]: Column not found: 1054 Unknown column 'advance_amount' in 'field list' (Connection: mysql, Host: 127.0.0.1, Port: 3306, Database: beauty_salon, SQL: update `service_bookings` set `advance_amount` = 2, `amount_pending` = 10, `amount_paid` = 0, `payment_status` = unpaid, `service_bookings`.`updated_at` = 2026-11-27 15:16:09 where `id` = 33) {"exception":"[object] (Illuminate\\Database\\QueryException(code: 42S22): SQLSTATE[42S22]: Column not found: 1054 Unknown column 'advance_amount' in 'field list' (Connection: mysql, Host: 127.0.0.1, Port: 3306, Database: beauty_salon, SQL: update `service_bookings` set `advance_amount` = 2, `amount_pending` = 10, `amount_paid` = 0, `payment_status` = unpaid, `service_bookings`.`updated_at` = 2026-11-27 15:16:09 where `id` = 33) at D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/Database/Connection.php:838)
+[stacktrace]
+#0 D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/Database/Connection.php(794): Illuminate/Database/Connection->runQueryCallback('update `service...', Array, Object(Closure))
+#1 D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/Database/Connection.php(597): Illuminate/Database/Connection->run('update `service...', Array, Object(Closure))
+#2 D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/Database/Connection.php(549): Illuminate/Database/Connection->affectingStatement('update `service...', Array)
+#3 D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/Database/Query/Builder.php(4234): Illuminate/Database/Connection->update('update `service...', Array)
+#4 D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/Database/Eloquent/Builder.php(1266): Illuminate/Database/Query/Builder->update(Object(Illuminate/Support/Collection))
+#5 D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/Database/Eloquent/Model.php(1316): Illuminate/Database/Eloquent/Builder->update(Array)
+#6 D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/Database/Eloquent/Model.php(1233): Illuminate/Database/Eloquent/Model->performUpdate(Object(Illuminate/Database/Eloquent/Builder))
+#7 D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/Database/Eloquent/Model.php(1090): Illuminate/Database/Eloquent/Model->save(Array)
+#8 D:/Working/Code Disk/works fahd/beauty-salon/app/Services/PublicBookingService.php(295): Illuminate/Database/Eloquent/Model->update(Array)
+#9 D:/Working/Code Disk/works fahd/beauty-salon/scratch/test_payment_integration.php(115): App/Services/PublicBookingService->storePublicBooking(1, Array)
+#10 {main}
+
+[previous exception] [object] (PDOException(code: 42S22): SQLSTATE[42S22]: Column not found: 1054 Unknown column 'advance_amount' in 'field list' at D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/Database/Connection.php:605)
+[stacktrace]
+#0 D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/Database/Connection.php(605): PDO->prepare('update `service...')
+#1 D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/Database/Connection.php(827): Illuminate/Database/Connection->{closure:Illuminate/Database/Connection::affectingStatement():597}('update `service...', Array)
+#2 D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/Database/Connection.php(794): Illuminate/Database/Connection->runQueryCallback('update `service...', Array, Object(Closure))
+#3 D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/Database/Connection.php(597): Illuminate/Database/Connection->run('update `service...', Array, Object(Closure))
+#4 D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/Database/Connection.php(549): Illuminate/Database/Connection->affectingStatement('update `service...', Array)
+#5 D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/Database/Query/Builder.php(4234): Illuminate/Database/Connection->update('update `service...', Array)
+#6 D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/Database/Eloquent/Builder.php(1266): Illuminate/Database/Query/Builder->update(Object(Illuminate/Support/Collection))
+#7 D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/Database/Eloquent/Model.php(1316): Illuminate/Database/Eloquent/Builder->update(Array)
+#8 D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/Database/Eloquent/Model.php(1233): Illuminate/Database/Eloquent/Model->performUpdate(Object(Illuminate/Database/Eloquent/Builder))
+#9 D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/Database/Eloquent/Model.php(1090): Illuminate/Database/Eloquent/Model->save(Array)
+#10 D:/Working/Code Disk/works fahd/beauty-salon/app/Services/PublicBookingService.php(295): Illuminate/Database/Eloquent/Model->update(Array)
+#11 D:/Working/Code Disk/works fahd/beauty-salon/scratch/test_payment_integration.php(115): App/Services/PublicBookingService->storePublicBooking(1, Array)
+#12 {main}
+"} 
+[2026-11-27 15:18:44] local.INFO: [DEV/MOCK] Automation SMS to 0736248002: Hi Payment Tester, your booking for hair cutting on 28 Nov, 2026 at 11:00 AM is confirmed! Tracking: http://localhost:8000/book/beauty-salon/confirmed/30  
+[2026-11-27 15:18:56] local.INFO: Automation Email dispatched to payment_test_1795774722@example.com: Booking Confirmation - Beauty Salon  
+[2026-11-27 15:18:56] local.ERROR: SQLSTATE[42S22]: Column not found: 1054 Unknown column 'phone' in 'where clause' (Connection: mysql, Host: 127.0.0.1, Port: 3306, Database: beauty_salon, SQL: delete from `customers` where `phone` = 0736248002) {"userId":1,"exception":"[object] (Illuminate\\Database\\QueryException(code: 42S22): SQLSTATE[42S22]: Column not found: 1054 Unknown column 'phone' in 'where clause' (Connection: mysql, Host: 127.0.0.1, Port: 3306, Database: beauty_salon, SQL: delete from `customers` where `phone` = 0736248002) at D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/Database/Connection.php:838)
+[stacktrace]
+#0 D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/Database/Connection.php(794): Illuminate/Database/Connection->runQueryCallback('delete from `cu...', Array, Object(Closure))
+#1 D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/Database/Connection.php(597): Illuminate/Database/Connection->run('delete from `cu...', Array, Object(Closure))
+#2 D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/Database/Connection.php(561): Illuminate/Database/Connection->affectingStatement('delete from `cu...', Array)
+#3 D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/Database/Query/Builder.php(4426): Illuminate/Database/Connection->delete('delete from `cu...', Array)
+#4 D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/Database/Eloquent/Builder.php(1480): Illuminate/Database/Query/Builder->delete()
+#5 D:/Working/Code Disk/works fahd/beauty-salon/scratch/test_payment_integration.php(218): Illuminate/Database/Eloquent/Builder->delete()
+#6 {main}
+
+[previous exception] [object] (PDOException(code: 42S22): SQLSTATE[42S22]: Column not found: 1054 Unknown column 'phone' in 'where clause' at D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/Database/Connection.php:605)
+[stacktrace]
+#0 D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/Database/Connection.php(605): PDO->prepare('delete from `cu...')
+#1 D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/Database/Connection.php(827): Illuminate/Database/Connection->{closure:Illuminate/Database/Connection::affectingStatement():597}('delete from `cu...', Array)
+#2 D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/Database/Connection.php(794): Illuminate/Database/Connection->runQueryCallback('delete from `cu...', Array, Object(Closure))
+#3 D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/Database/Connection.php(597): Illuminate/Database/Connection->run('delete from `cu...', Array, Object(Closure))
+#4 D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/Database/Connection.php(561): Illuminate/Database/Connection->affectingStatement('delete from `cu...', Array)
+#5 D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/Database/Query/Builder.php(4426): Illuminate/Database/Connection->delete('delete from `cu...', Array)
+#6 D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/Database/Eloquent/Builder.php(1480): Illuminate/Database/Query/Builder->delete()
+#7 D:/Working/Code Disk/works fahd/beauty-salon/scratch/test_payment_integration.php(218): Illuminate/Database/Eloquent/Builder->delete()
+#8 {main}
+"} 
+[2026-11-27 15:19:59] local.INFO: [DEV/MOCK] Automation SMS to 0748864956: Hi Payment Tester, your booking for hair cutting on 28 Nov, 2026 at 11:00 AM is confirmed! Tracking: http://localhost:8000/book/beauty-salon/confirmed/30  
+[2026-11-27 15:20:05] local.INFO: Automation Email dispatched to payment_test_1795774798@example.com: Booking Confirmation - Beauty Salon  
+[2026-11-27 18:55:06] local.WARNING: Failed to refresh Google OAuth token for company 1: {"error":"invalid_grant","error_description":"Token has been expired or revoked."}  
+[2026-11-27 18:55:08] local.ERROR: Google Calendar sync error for booking 38: {
+  "error": "invalid_grant",
+  "error_description": "Token has been expired or revoked."
+} {"exception":"[object] (Google\\Service\\Exception(code: 400): {
+  \"error\": \"invalid_grant\",
+  \"error_description\": \"Token has been expired or revoked.\"
+} at D:/Working/Code Disk/works fahd/beauty-salon/vendor/google/apiclient/src/Http/REST.php:122)
+[stacktrace]
+#0 D:/Working/Code Disk/works fahd/beauty-salon/vendor/google/apiclient/src/Http/REST.php(95): Google/Http/REST::decodeHttpResponse(Object(GuzzleHttp/Psr7/Response), Object(GuzzleHttp/Psr7/Request), 'Google//Service//...')
+#1 [internal function]: Google/Http/REST::doExecute(Object(GuzzleHttp/Client), Object(GuzzleHttp/Psr7/Request), 'Google//Service//...')
+#2 D:/Working/Code Disk/works fahd/beauty-salon/vendor/google/apiclient/src/Task/Runner.php(187): call_user_func_array(Array, Array)
+#3 D:/Working/Code Disk/works fahd/beauty-salon/vendor/google/apiclient/src/Http/REST.php(66): Google/Task/Runner->run()
+#4 D:/Working/Code Disk/works fahd/beauty-salon/vendor/google/apiclient/src/Client.php(972): Google/Http/REST::execute(Object(GuzzleHttp/Client), Object(GuzzleHttp/Psr7/Request), 'Google//Service//...', Array, NULL)
+#5 D:/Working/Code Disk/works fahd/beauty-salon/vendor/google/apiclient/src/Service/Resource.php(248): Google/Client->execute(Object(GuzzleHttp/Psr7/Request), 'Google//Service//...')
+#6 D:/Working/Code Disk/works fahd/beauty-salon/vendor/google/apiclient-services/src/Calendar/Resource/Events.php(160): Google/Service/Resource->call('insert', Array, 'Google//Service//...')
+#7 D:/Working/Code Disk/works fahd/beauty-salon/app/Services/Bookings/BookingNotificationService.php(435): Google/Service/Calendar/Resource/Events->insert('developersgut@g...', Object(Google/Service/Calendar/Event), Array)
+#8 D:/Working/Code Disk/works fahd/beauty-salon/app/Services/Bookings/BookingActionService.php(227): App/Services/Bookings/BookingNotificationService->syncGoogleCalendarEvent(38, 1)
+#9 D:/Working/Code Disk/works fahd/beauty-salon/app/Http/Controllers/ServiceBookingController.php(155): App/Services/Bookings/BookingActionService->createBooking(1, Array, Object(App/User))
+#10 D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/Routing/Controller.php(54): App/Http/Controllers/ServiceBookingController->store(Object(Illuminate/Http/Request))
+#11 D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/Routing/ControllerDispatcher.php(43): Illuminate/Routing/Controller->callAction('store', Array)
+#12 D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/Routing/Route.php(265): Illuminate/Routing/ControllerDispatcher->dispatch(Object(Illuminate/Routing/Route), Object(App/Http/Controllers/ServiceBookingController), 'store')
+#13 D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/Routing/Route.php(211): Illuminate/Routing/Route->runController()
+#14 D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/Routing/Router.php(822): Illuminate/Routing/Route->run()
+#15 D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(180): Illuminate/Routing/Router->{closure:Illuminate/Routing/Router::runRouteWithinStack():821}(Object(Illuminate/Http/Request))
+#16 D:/Working/Code Disk/works fahd/beauty-salon/app/Http/Middleware/SetCurrentCompany.php(24): Illuminate/Pipeline/Pipeline->{closure:Illuminate/Pipeline/Pipeline::prepareDestination():178}(Object(Illuminate/Http/Request))
+#17 D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(219): App/Http/Middleware/SetCurrentCompany->handle(Object(Illuminate/Http/Request), Object(Closure))
+#18 D:/Working/Code Disk/works fahd/beauty-salon/app/Http/Middleware/SetCompanyTimezone.php(32): Illuminate/Pipeline/Pipeline->{closure:{closure:Illuminate/Pipeline/Pipeline::carry():194}:195}(Object(Illuminate/Http/Request))
+#19 D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(219): App/Http/Middleware/SetCompanyTimezone->handle(Object(Illuminate/Http/Request), Object(Closure))
+#20 D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/Routing/Middleware/SubstituteBindings.php(50): Illuminate/Pipeline/Pipeline->{closure:{closure:Illuminate/Pipeline/Pipeline::carry():194}:195}(Object(Illuminate/Http/Request))
+#21 D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(219): Illuminate/Routing/Middleware/SubstituteBindings->handle(Object(Illuminate/Http/Request), Object(Closure))
+#22 D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/Auth/Middleware/Authenticate.php(63): Illuminate/Pipeline/Pipeline->{closure:{closure:Illuminate/Pipeline/Pipeline::carry():194}:195}(Object(Illuminate/Http/Request))
+#23 D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(219): Illuminate/Auth/Middleware/Authenticate->handle(Object(Illuminate/Http/Request), Object(Closure))
+#24 D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/Foundation/Http/Middleware/VerifyCsrfToken.php(87): Illuminate/Pipeline/Pipeline->{closure:{closure:Illuminate/Pipeline/Pipeline::carry():194}:195}(Object(Illuminate/Http/Request))
+#25 D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(219): Illuminate/Foundation/Http/Middleware/VerifyCsrfToken->handle(Object(Illuminate/Http/Request), Object(Closure))
+#26 D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/View/Middleware/ShareErrorsFromSession.php(48): Illuminate/Pipeline/Pipeline->{closure:{closure:Illuminate/Pipeline/Pipeline::carry():194}:195}(Object(Illuminate/Http/Request))
+#27 D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(219): Illuminate/View/Middleware/ShareErrorsFromSession->handle(Object(Illuminate/Http/Request), Object(Closure))
+#28 D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/Session/Middleware/StartSession.php(120): Illuminate/Pipeline/Pipeline->{closure:{closure:Illuminate/Pipeline/Pipeline::carry():194}:195}(Object(Illuminate/Http/Request))
+#29 D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/Session/Middleware/StartSession.php(63): Illuminate/Session/Middleware/StartSession->handleStatefulRequest(Object(Illuminate/Http/Request), Object(Illuminate/Session/Store), Object(Closure))
+#30 D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(219): Illuminate/Session/Middleware/StartSession->handle(Object(Illuminate/Http/Request), Object(Closure))
+#31 D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/Cookie/Middleware/AddQueuedCookiesToResponse.php(36): Illuminate/Pipeline/Pipeline->{closure:{closure:Illuminate/Pipeline/Pipeline::carry():194}:195}(Object(Illuminate/Http/Request))
+#32 D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(219): Illuminate/Cookie/Middleware/AddQueuedCookiesToResponse->handle(Object(Illuminate/Http/Request), Object(Closure))
+#33 D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/Cookie/Middleware/EncryptCookies.php(74): Illuminate/Pipeline/Pipeline->{closure:{closure:Illuminate/Pipeline/Pipeline::carry():194}:195}(Object(Illuminate/Http/Request))
+#34 D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(219): Illuminate/Cookie/Middleware/EncryptCookies->handle(Object(Illuminate/Http/Request), Object(Closure))
+#35 D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(137): Illuminate/Pipeline/Pipeline->{closure:{closure:Illuminate/Pipeline/Pipeline::carry():194}:195}(Object(Illuminate/Http/Request))
+#36 D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/Routing/Router.php(821): Illuminate/Pipeline/Pipeline->then(Object(Closure))
+#37 D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/Routing/Router.php(800): Illuminate/Routing/Router->runRouteWithinStack(Object(Illuminate/Routing/Route), Object(Illuminate/Http/Request))
+#38 D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/Routing/Router.php(764): Illuminate/Routing/Router->runRoute(Object(Illuminate/Http/Request), Object(Illuminate/Routing/Route))
+#39 D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/Routing/Router.php(753): Illuminate/Routing/Router->dispatchToRoute(Object(Illuminate/Http/Request))
+#40 D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/Foundation/Http/Kernel.php(200): Illuminate/Routing/Router->dispatch(Object(Illuminate/Http/Request))
+#41 D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(180): Illuminate/Foundation/Http/Kernel->{closure:Illuminate/Foundation/Http/Kernel::dispatchToRouter():197}(Object(Illuminate/Http/Request))
+#42 D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/Foundation/Http/Middleware/TransformsRequest.php(21): Illuminate/Pipeline/Pipeline->{closure:Illuminate/Pipeline/Pipeline::prepareDestination():178}(Object(Illuminate/Http/Request))
+#43 D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/Foundation/Http/Middleware/ConvertEmptyStringsToNull.php(31): Illuminate/Foundation/Http/Middleware/TransformsRequest->handle(Object(Illuminate/Http/Request), Object(Closure))
+#44 D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(219): Illuminate/Foundation/Http/Middleware/ConvertEmptyStringsToNull->handle(Object(Illuminate/Http/Request), Object(Closure))
+#45 D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/Foundation/Http/Middleware/TransformsRequest.php(21): Illuminate/Pipeline/Pipeline->{closure:{closure:Illuminate/Pipeline/Pipeline::carry():194}:195}(Object(Illuminate/Http/Request))
+#46 D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/Foundation/Http/Middleware/TrimStrings.php(51): Illuminate/Foundation/Http/Middleware/TransformsRequest->handle(Object(Illuminate/Http/Request), Object(Closure))
+#47 D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(219): Illuminate/Foundation/Http/Middleware/TrimStrings->handle(Object(Illuminate/Http/Request), Object(Closure))
+#48 D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/Http/Middleware/ValidatePostSize.php(27): Illuminate/Pipeline/Pipeline->{closure:{closure:Illuminate/Pipeline/Pipeline::carry():194}:195}(Object(Illuminate/Http/Request))
+#49 D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(219): Illuminate/Http/Middleware/ValidatePostSize->handle(Object(Illuminate/Http/Request), Object(Closure))
+#50 D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/Foundation/Http/Middleware/PreventRequestsDuringMaintenance.php(109): Illuminate/Pipeline/Pipeline->{closure:{closure:Illuminate/Pipeline/Pipeline::carry():194}:195}(Object(Illuminate/Http/Request))
+#51 D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(219): Illuminate/Foundation/Http/Middleware/PreventRequestsDuringMaintenance->handle(Object(Illuminate/Http/Request), Object(Closure))
+#52 D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/Http/Middleware/TrustProxies.php(58): Illuminate/Pipeline/Pipeline->{closure:{closure:Illuminate/Pipeline/Pipeline::carry():194}:195}(Object(Illuminate/Http/Request))
+#53 D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(219): Illuminate/Http/Middleware/TrustProxies->handle(Object(Illuminate/Http/Request), Object(Closure))
+#54 D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/Http/Middleware/HandleCors.php(61): Illuminate/Pipeline/Pipeline->{closure:{closure:Illuminate/Pipeline/Pipeline::carry():194}:195}(Object(Illuminate/Http/Request))
+#55 D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(219): Illuminate/Http/Middleware/HandleCors->handle(Object(Illuminate/Http/Request), Object(Closure))
+#56 D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(137): Illuminate/Pipeline/Pipeline->{closure:{closure:Illuminate/Pipeline/Pipeline::carry():194}:195}(Object(Illuminate/Http/Request))
+#57 D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/Foundation/Http/Kernel.php(175): Illuminate/Pipeline/Pipeline->then(Object(Closure))
+#58 D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/Foundation/Http/Kernel.php(144): Illuminate/Foundation/Http/Kernel->sendRequestThroughRouter(Object(Illuminate/Http/Request))
+#59 D:/Working/Code Disk/works fahd/beauty-salon/public/index.php(107): Illuminate/Foundation/Http/Kernel->handle(Object(Illuminate/Http/Request))
+#60 D:/Working/Code Disk/works fahd/beauty-salon/server.php(41): require_once('D://Working//Code...')
+#61 {main}
+","company_id":1} 
+[2026-11-27 18:57:12] local.ERROR: Stripe Checkout Error: Invalid API Key provided: sk_test_*****e123  
+[2026-11-27 19:03:24] local.WARNING: Failed to refresh Google OAuth token for company 1: {"error":"invalid_grant","error_description":"Token has been expired or revoked."}  
+[2026-11-27 19:03:24] local.ERROR: Google Calendar sync error for booking 39: {
+  "error": "invalid_grant",
+  "error_description": "Token has been expired or revoked."
+} {"exception":"[object] (Google\\Service\\Exception(code: 400): {
+  \"error\": \"invalid_grant\",
+  \"error_description\": \"Token has been expired or revoked.\"
+} at D:/Working/Code Disk/works fahd/beauty-salon/vendor/google/apiclient/src/Http/REST.php:122)
+[stacktrace]
+#0 D:/Working/Code Disk/works fahd/beauty-salon/vendor/google/apiclient/src/Http/REST.php(95): Google/Http/REST::decodeHttpResponse(Object(GuzzleHttp/Psr7/Response), Object(GuzzleHttp/Psr7/Request), 'Google//Service//...')
+#1 [internal function]: Google/Http/REST::doExecute(Object(GuzzleHttp/Client), Object(GuzzleHttp/Psr7/Request), 'Google//Service//...')
+#2 D:/Working/Code Disk/works fahd/beauty-salon/vendor/google/apiclient/src/Task/Runner.php(187): call_user_func_array(Array, Array)
+#3 D:/Working/Code Disk/works fahd/beauty-salon/vendor/google/apiclient/src/Http/REST.php(66): Google/Task/Runner->run()
+#4 D:/Working/Code Disk/works fahd/beauty-salon/vendor/google/apiclient/src/Client.php(972): Google/Http/REST::execute(Object(GuzzleHttp/Client), Object(GuzzleHttp/Psr7/Request), 'Google//Service//...', Array, NULL)
+#5 D:/Working/Code Disk/works fahd/beauty-salon/vendor/google/apiclient/src/Service/Resource.php(248): Google/Client->execute(Object(GuzzleHttp/Psr7/Request), 'Google//Service//...')
+#6 D:/Working/Code Disk/works fahd/beauty-salon/vendor/google/apiclient-services/src/Calendar/Resource/Events.php(160): Google/Service/Resource->call('insert', Array, 'Google//Service//...')
+#7 D:/Working/Code Disk/works fahd/beauty-salon/app/Services/Bookings/BookingNotificationService.php(435): Google/Service/Calendar/Resource/Events->insert('developersgut@g...', Object(Google/Service/Calendar/Event), Array)
+#8 D:/Working/Code Disk/works fahd/beauty-salon/app/Http/Controllers/ServiceBookingController.php(351): App/Services/Bookings/BookingNotificationService->syncGoogleCalendarEvent(39, 1)
+#9 D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/Routing/Controller.php(54): App/Http/Controllers/ServiceBookingController->update(Object(Illuminate/Http/Request), Object(App/ServiceBooking), '30')
+#10 D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/Routing/ControllerDispatcher.php(43): Illuminate/Routing/Controller->callAction('update', Array)
+#11 D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/Routing/Route.php(265): Illuminate/Routing/ControllerDispatcher->dispatch(Object(Illuminate/Routing/Route), Object(App/Http/Controllers/ServiceBookingController), 'update')
+#12 D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/Routing/Route.php(211): Illuminate/Routing/Route->runController()
+#13 D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/Routing/Router.php(822): Illuminate/Routing/Route->run()
+#14 D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(180): Illuminate/Routing/Router->{closure:Illuminate/Routing/Router::runRouteWithinStack():821}(Object(Illuminate/Http/Request))
+#15 D:/Working/Code Disk/works fahd/beauty-salon/app/Http/Middleware/SetCurrentCompany.php(24): Illuminate/Pipeline/Pipeline->{closure:Illuminate/Pipeline/Pipeline::prepareDestination():178}(Object(Illuminate/Http/Request))
+#16 D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(219): App/Http/Middleware/SetCurrentCompany->handle(Object(Illuminate/Http/Request), Object(Closure))
+#17 D:/Working/Code Disk/works fahd/beauty-salon/app/Http/Middleware/SetCompanyTimezone.php(32): Illuminate/Pipeline/Pipeline->{closure:{closure:Illuminate/Pipeline/Pipeline::carry():194}:195}(Object(Illuminate/Http/Request))
+#18 D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(219): App/Http/Middleware/SetCompanyTimezone->handle(Object(Illuminate/Http/Request), Object(Closure))
+#19 D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/Routing/Middleware/SubstituteBindings.php(50): Illuminate/Pipeline/Pipeline->{closure:{closure:Illuminate/Pipeline/Pipeline::carry():194}:195}(Object(Illuminate/Http/Request))
+#20 D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(219): Illuminate/Routing/Middleware/SubstituteBindings->handle(Object(Illuminate/Http/Request), Object(Closure))
+#21 D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/Auth/Middleware/Authenticate.php(63): Illuminate/Pipeline/Pipeline->{closure:{closure:Illuminate/Pipeline/Pipeline::carry():194}:195}(Object(Illuminate/Http/Request))
+#22 D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(219): Illuminate/Auth/Middleware/Authenticate->handle(Object(Illuminate/Http/Request), Object(Closure))
+#23 D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/Foundation/Http/Middleware/VerifyCsrfToken.php(87): Illuminate/Pipeline/Pipeline->{closure:{closure:Illuminate/Pipeline/Pipeline::carry():194}:195}(Object(Illuminate/Http/Request))
+#24 D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(219): Illuminate/Foundation/Http/Middleware/VerifyCsrfToken->handle(Object(Illuminate/Http/Request), Object(Closure))
+#25 D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/View/Middleware/ShareErrorsFromSession.php(48): Illuminate/Pipeline/Pipeline->{closure:{closure:Illuminate/Pipeline/Pipeline::carry():194}:195}(Object(Illuminate/Http/Request))
+#26 D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(219): Illuminate/View/Middleware/ShareErrorsFromSession->handle(Object(Illuminate/Http/Request), Object(Closure))
+#27 D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/Session/Middleware/StartSession.php(120): Illuminate/Pipeline/Pipeline->{closure:{closure:Illuminate/Pipeline/Pipeline::carry():194}:195}(Object(Illuminate/Http/Request))
+#28 D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/Session/Middleware/StartSession.php(63): Illuminate/Session/Middleware/StartSession->handleStatefulRequest(Object(Illuminate/Http/Request), Object(Illuminate/Session/Store), Object(Closure))
+#29 D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(219): Illuminate/Session/Middleware/StartSession->handle(Object(Illuminate/Http/Request), Object(Closure))
+#30 D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/Cookie/Middleware/AddQueuedCookiesToResponse.php(36): Illuminate/Pipeline/Pipeline->{closure:{closure:Illuminate/Pipeline/Pipeline::carry():194}:195}(Object(Illuminate/Http/Request))
+#31 D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(219): Illuminate/Cookie/Middleware/AddQueuedCookiesToResponse->handle(Object(Illuminate/Http/Request), Object(Closure))
+#32 D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/Cookie/Middleware/EncryptCookies.php(74): Illuminate/Pipeline/Pipeline->{closure:{closure:Illuminate/Pipeline/Pipeline::carry():194}:195}(Object(Illuminate/Http/Request))
+#33 D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(219): Illuminate/Cookie/Middleware/EncryptCookies->handle(Object(Illuminate/Http/Request), Object(Closure))
+#34 D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(137): Illuminate/Pipeline/Pipeline->{closure:{closure:Illuminate/Pipeline/Pipeline::carry():194}:195}(Object(Illuminate/Http/Request))
+#35 D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/Routing/Router.php(821): Illuminate/Pipeline/Pipeline->then(Object(Closure))
+#36 D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/Routing/Router.php(800): Illuminate/Routing/Router->runRouteWithinStack(Object(Illuminate/Routing/Route), Object(Illuminate/Http/Request))
+#37 D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/Routing/Router.php(764): Illuminate/Routing/Router->runRoute(Object(Illuminate/Http/Request), Object(Illuminate/Routing/Route))
+#38 D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/Routing/Router.php(753): Illuminate/Routing/Router->dispatchToRoute(Object(Illuminate/Http/Request))
+#39 D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/Foundation/Http/Kernel.php(200): Illuminate/Routing/Router->dispatch(Object(Illuminate/Http/Request))
+#40 D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(180): Illuminate/Foundation/Http/Kernel->{closure:Illuminate/Foundation/Http/Kernel::dispatchToRouter():197}(Object(Illuminate/Http/Request))
+#41 D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/Foundation/Http/Middleware/TransformsRequest.php(21): Illuminate/Pipeline/Pipeline->{closure:Illuminate/Pipeline/Pipeline::prepareDestination():178}(Object(Illuminate/Http/Request))
+#42 D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/Foundation/Http/Middleware/ConvertEmptyStringsToNull.php(31): Illuminate/Foundation/Http/Middleware/TransformsRequest->handle(Object(Illuminate/Http/Request), Object(Closure))
+#43 D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(219): Illuminate/Foundation/Http/Middleware/ConvertEmptyStringsToNull->handle(Object(Illuminate/Http/Request), Object(Closure))
+#44 D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/Foundation/Http/Middleware/TransformsRequest.php(21): Illuminate/Pipeline/Pipeline->{closure:{closure:Illuminate/Pipeline/Pipeline::carry():194}:195}(Object(Illuminate/Http/Request))
+#45 D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/Foundation/Http/Middleware/TrimStrings.php(51): Illuminate/Foundation/Http/Middleware/TransformsRequest->handle(Object(Illuminate/Http/Request), Object(Closure))
+#46 D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(219): Illuminate/Foundation/Http/Middleware/TrimStrings->handle(Object(Illuminate/Http/Request), Object(Closure))
+#47 D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/Http/Middleware/ValidatePostSize.php(27): Illuminate/Pipeline/Pipeline->{closure:{closure:Illuminate/Pipeline/Pipeline::carry():194}:195}(Object(Illuminate/Http/Request))
+#48 D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(219): Illuminate/Http/Middleware/ValidatePostSize->handle(Object(Illuminate/Http/Request), Object(Closure))
+#49 D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/Foundation/Http/Middleware/PreventRequestsDuringMaintenance.php(109): Illuminate/Pipeline/Pipeline->{closure:{closure:Illuminate/Pipeline/Pipeline::carry():194}:195}(Object(Illuminate/Http/Request))
+#50 D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(219): Illuminate/Foundation/Http/Middleware/PreventRequestsDuringMaintenance->handle(Object(Illuminate/Http/Request), Object(Closure))
+#51 D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/Http/Middleware/TrustProxies.php(58): Illuminate/Pipeline/Pipeline->{closure:{closure:Illuminate/Pipeline/Pipeline::carry():194}:195}(Object(Illuminate/Http/Request))
+#52 D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(219): Illuminate/Http/Middleware/TrustProxies->handle(Object(Illuminate/Http/Request), Object(Closure))
+#53 D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/Http/Middleware/HandleCors.php(61): Illuminate/Pipeline/Pipeline->{closure:{closure:Illuminate/Pipeline/Pipeline::carry():194}:195}(Object(Illuminate/Http/Request))
+#54 D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(219): Illuminate/Http/Middleware/HandleCors->handle(Object(Illuminate/Http/Request), Object(Closure))
+#55 D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(137): Illuminate/Pipeline/Pipeline->{closure:{closure:Illuminate/Pipeline/Pipeline::carry():194}:195}(Object(Illuminate/Http/Request))
+#56 D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/Foundation/Http/Kernel.php(175): Illuminate/Pipeline/Pipeline->then(Object(Closure))
+#57 D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/Foundation/Http/Kernel.php(144): Illuminate/Foundation/Http/Kernel->sendRequestThroughRouter(Object(Illuminate/Http/Request))
+#58 D:/Working/Code Disk/works fahd/beauty-salon/public/index.php(107): Illuminate/Foundation/Http/Kernel->handle(Object(Illuminate/Http/Request))
+#59 D:/Working/Code Disk/works fahd/beauty-salon/server.php(41): require_once('D://Working//Code...')
+#60 {main}
+","company_id":1} 
+[2026-11-28 08:53:55] local.ERROR: PHP Parse error: Syntax error, unexpected T_NS_SEPARATOR on line 1 {"exception":"[object] (Psy\\Exception\\ParseErrorException(code: 0): PHP Parse error: Syntax error, unexpected T_NS_SEPARATOR on line 1 at D:/Working/Code Disk/works fahd/beauty-salon/vendor/psy/psysh/src/Exception/ParseErrorException.php:44)
+[stacktrace]
+#0 D:/Working/Code Disk/works fahd/beauty-salon/vendor/psy/psysh/src/CodeCleaner.php(657): Psy/Exception/ParseErrorException::fromParseError(Object(PhpParser/Error))
+#1 D:/Working/Code Disk/works fahd/beauty-salon/vendor/psy/psysh/src/CodeCleaner.php(273): Psy/CodeCleaner->parse('<?php // = 'beau...', false)
+#2 D:/Working/Code Disk/works fahd/beauty-salon/vendor/psy/psysh/src/Shell.php(1358): Psy/CodeCleaner->clean(Array, false)
+#3 D:/Working/Code Disk/works fahd/beauty-salon/vendor/psy/psysh/src/Shell.php(1465): Psy/Shell->appendCode('// = 'beauty-sal...', true, false)
+#4 D:/Working/Code Disk/works fahd/beauty-salon/vendor/psy/psysh/src/Shell.php(2173): Psy/Shell->setCode('// = 'beauty-sal...', true)
+#5 D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/tinker/src/Console/TinkerCommand.php(77): Psy/Shell->execute('// = 'beauty-sal...')
+#6 D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/Container/BoundMethod.php(36): Laravel/Tinker/Console/TinkerCommand->handle()
+#7 D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/Container/Util.php(43): Illuminate/Container/BoundMethod::{closure:Illuminate/Container/BoundMethod::call():35}()
+#8 D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/Container/BoundMethod.php(96): Illuminate/Container/Util::unwrapIfClosure(Object(Closure))
+#9 D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/Container/BoundMethod.php(35): Illuminate/Container/BoundMethod::callBoundMethod(Object(Illuminate/Foundation/Application), Array, Object(Closure))
+#10 D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/Container/Container.php(799): Illuminate/Container/BoundMethod::call(Object(Illuminate/Foundation/Application), Array, Array, NULL)
+#11 D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/Console/Command.php(211): Illuminate/Container/Container->call(Array)
+#12 D:/Working/Code Disk/works fahd/beauty-salon/vendor/symfony/console/Command/Command.php(341): Illuminate/Console/Command->execute(Object(Symfony/Component/Console/Input/ArgvInput), Object(Illuminate/Console/OutputStyle))
+#13 D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/Console/Command.php(180): Symfony/Component/Console/Command/Command->run(Object(Symfony/Component/Console/Input/ArgvInput), Object(Illuminate/Console/OutputStyle))
+#14 D:/Working/Code Disk/works fahd/beauty-salon/vendor/symfony/console/Application.php(1117): Illuminate/Console/Command->run(Object(Symfony/Component/Console/Input/ArgvInput), Object(Symfony/Component/Console/Output/ConsoleOutput))
+#15 D:/Working/Code Disk/works fahd/beauty-salon/vendor/symfony/console/Application.php(356): Symfony/Component/Console/Application->doRunCommand(Object(Laravel/Tinker/Console/TinkerCommand), Object(Symfony/Component/Console/Input/ArgvInput), Object(Symfony/Component/Console/Output/ConsoleOutput))
+#16 D:/Working/Code Disk/works fahd/beauty-salon/vendor/symfony/console/Application.php(195): Symfony/Component/Console/Application->doRun(Object(Symfony/Component/Console/Input/ArgvInput), Object(Symfony/Component/Console/Output/ConsoleOutput))
+#17 D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/Foundation/Console/Kernel.php(198): Symfony/Component/Console/Application->run(Object(Symfony/Component/Console/Input/ArgvInput), Object(Symfony/Component/Console/Output/ConsoleOutput))
+#18 D:/Working/Code Disk/works fahd/beauty-salon/artisan(68): Illuminate/Foundation/Console/Kernel->handle(Object(Symfony/Component/Console/Input/ArgvInput), Object(Symfony/Component/Console/Output/ConsoleOutput))
+#19 {main}
+"} 
+[2026-11-28 09:29:18] local.ERROR: Non-static method App\User::role() cannot be called statically {"exception":"[object] (Error(code: 0): Non-static method App\\User::role() cannot be called statically at D:/Working/Code Disk/works fahd/beauty-salon/scratch/test_booking_payment_settings.php:20)
+[stacktrace]
+#0 {main}
+"} 
+[2026-11-28 09:30:52] local.ERROR: Non-static method App\User::role() cannot be called statically {"exception":"[object] (Error(code: 0): Non-static method App\\User::role() cannot be called statically at D:/Working/Code Disk/works fahd/beauty-salon/scratch/test_booking_payment_settings.php:20)
+[stacktrace]
+#0 {main}
+"} 
+[2026-11-28 09:32:14] local.ERROR: Undefined variable $errors (View: D:\Working\Code Disk\works fahd\beauty-salon\resources\views\layouts\admin.blade.php) {"userId":1,"exception":"[object] (Illuminate\\View\\ViewException(code: 0): Undefined variable $errors (View: D:\\Working\\Code Disk\\works fahd\\beauty-salon\\resources\\views\\layouts\\admin.blade.php) at D:/Working/Code Disk/works fahd/beauty-salon/storage/framework/views/37b1ede51601d74138b4e2ec7813192d.php:1370)
+[stacktrace]
+#0 D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/View/Engines/PhpEngine.php(59): Illuminate/View/Engines/CompilerEngine->handleViewException(Object(ErrorException), 0)
+#1 D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/View/Engines/CompilerEngine.php(76): Illuminate/View/Engines/PhpEngine->evaluatePath('D://Working//Code...', Array)
+#2 D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/View/View.php(208): Illuminate/View/Engines/CompilerEngine->get('D://Working//Code...', Array)
+#3 D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/View/View.php(191): Illuminate/View/View->getContents()
+#4 D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/View/View.php(160): Illuminate/View/View->renderContents()
+#5 D:/Working/Code Disk/works fahd/beauty-salon/scratch/test_booking_payment_settings.php(69): Illuminate/View/View->render()
+#6 {main}
+
+[previous exception] [object] (ErrorException(code: 0): Undefined variable $errors at D:/Working/Code Disk/works fahd/beauty-salon/storage/framework/views/37b1ede51601d74138b4e2ec7813192d.php:1370)
+[stacktrace]
+#0 D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/Foundation/Bootstrap/HandleExceptions.php(258): Illuminate/Foundation/Bootstrap/HandleExceptions->handleError(2, 'Undefined varia...', 'D://Working//Code...', 1370)
+#1 D:/Working/Code Disk/works fahd/beauty-salon/storage/framework/views/37b1ede51601d74138b4e2ec7813192d.php(1370): Illuminate/Foundation/Bootstrap/HandleExceptions->{closure:Illuminate/Foundation/Bootstrap/HandleExceptions::forwardsTo():257}(2, 'Undefined varia...', 'D://Working//Code...', 1370)
+#2 D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/Filesystem/Filesystem.php(123): require('D://Working//Code...')
+#3 D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/Filesystem/Filesystem.php(124): Illuminate/Filesystem/Filesystem::{closure:Illuminate/Filesystem/Filesystem::getRequire():120}()
+#4 D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/View/Engines/PhpEngine.php(57): Illuminate/Filesystem/Filesystem->getRequire('D://Working//Code...', Array)
+#5 D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/View/Engines/CompilerEngine.php(76): Illuminate/View/Engines/PhpEngine->evaluatePath('D://Working//Code...', Array)
+#6 D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/View/View.php(208): Illuminate/View/Engines/CompilerEngine->get('D://Working//Code...', Array)
+#7 D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/View/View.php(191): Illuminate/View/View->getContents()
+#8 D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/View/View.php(160): Illuminate/View/View->renderContents()
+#9 D:/Working/Code Disk/works fahd/beauty-salon/scratch/test_booking_payment_settings.php(69): Illuminate/View/View->render()
+#10 {main}
+"} 
+[2026-11-28 09:33:30] local.ERROR: Undefined variable $errors (View: D:\Working\Code Disk\works fahd\beauty-salon\resources\views\layouts\admin.blade.php) {"userId":1,"exception":"[object] (Illuminate\\View\\ViewException(code: 0): Undefined variable $errors (View: D:\\Working\\Code Disk\\works fahd\\beauty-salon\\resources\\views\\layouts\\admin.blade.php) at D:/Working/Code Disk/works fahd/beauty-salon/storage/framework/views/37b1ede51601d74138b4e2ec7813192d.php:1370)
+[stacktrace]
+#0 D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/View/Engines/PhpEngine.php(59): Illuminate/View/Engines/CompilerEngine->handleViewException(Object(ErrorException), 0)
+#1 D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/View/Engines/CompilerEngine.php(76): Illuminate/View/Engines/PhpEngine->evaluatePath('D://Working//Code...', Array)
+#2 D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/View/View.php(208): Illuminate/View/Engines/CompilerEngine->get('D://Working//Code...', Array)
+#3 D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/View/View.php(191): Illuminate/View/View->getContents()
+#4 D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/View/View.php(160): Illuminate/View/View->renderContents()
+#5 D:/Working/Code Disk/works fahd/beauty-salon/scratch/test_booking_payment_settings.php(69): Illuminate/View/View->render()
+#6 {main}
+
+[previous exception] [object] (ErrorException(code: 0): Undefined variable $errors at D:/Working/Code Disk/works fahd/beauty-salon/storage/framework/views/37b1ede51601d74138b4e2ec7813192d.php:1370)
+[stacktrace]
+#0 D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/Foundation/Bootstrap/HandleExceptions.php(258): Illuminate/Foundation/Bootstrap/HandleExceptions->handleError(2, 'Undefined varia...', 'D://Working//Code...', 1370)
+#1 D:/Working/Code Disk/works fahd/beauty-salon/storage/framework/views/37b1ede51601d74138b4e2ec7813192d.php(1370): Illuminate/Foundation/Bootstrap/HandleExceptions->{closure:Illuminate/Foundation/Bootstrap/HandleExceptions::forwardsTo():257}(2, 'Undefined varia...', 'D://Working//Code...', 1370)
+#2 D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/Filesystem/Filesystem.php(123): require('D://Working//Code...')
+#3 D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/Filesystem/Filesystem.php(124): Illuminate/Filesystem/Filesystem::{closure:Illuminate/Filesystem/Filesystem::getRequire():120}()
+#4 D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/View/Engines/PhpEngine.php(57): Illuminate/Filesystem/Filesystem->getRequire('D://Working//Code...', Array)
+#5 D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/View/Engines/CompilerEngine.php(76): Illuminate/View/Engines/PhpEngine->evaluatePath('D://Working//Code...', Array)
+#6 D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/View/View.php(208): Illuminate/View/Engines/CompilerEngine->get('D://Working//Code...', Array)
+#7 D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/View/View.php(191): Illuminate/View/View->getContents()
+#8 D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/View/View.php(160): Illuminate/View/View->renderContents()
+#9 D:/Working/Code Disk/works fahd/beauty-salon/scratch/test_booking_payment_settings.php(69): Illuminate/View/View->render()
+#10 {main}
+"} 
+[2026-11-28 09:35:01] local.ERROR: Undefined property: stdClass::$site_name (View: D:\Working\Code Disk\works fahd\beauty-salon\resources\views\settings\theme_settings.blade.php) {"userId":1,"exception":"[object] (Illuminate\\View\\ViewException(code: 0): Undefined property: stdClass::$site_name (View: D:\\Working\\Code Disk\\works fahd\\beauty-salon\\resources\\views\\settings\\theme_settings.blade.php) at D:/Working/Code Disk/works fahd/beauty-salon/storage/framework/views/3345b0532d726bc3c324a747c9e99714.php:290)
+[stacktrace]
+#0 D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/View/Engines/PhpEngine.php(59): Illuminate/View/Engines/CompilerEngine->handleViewException(Object(ErrorException), 0)
+#1 D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/View/Engines/CompilerEngine.php(76): Illuminate/View/Engines/PhpEngine->evaluatePath('D://Working//Code...', Array)
+#2 D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/View/View.php(208): Illuminate/View/Engines/CompilerEngine->get('D://Working//Code...', Array)
+#3 D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/View/View.php(191): Illuminate/View/View->getContents()
+#4 D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/View/View.php(160): Illuminate/View/View->renderContents()
+#5 D:/Working/Code Disk/works fahd/beauty-salon/scratch/test_booking_payment_settings.php(76): Illuminate/View/View->render()
+#6 {main}
+
+[previous exception] [object] (ErrorException(code: 0): Undefined property: stdClass::$site_name at D:/Working/Code Disk/works fahd/beauty-salon/storage/framework/views/3345b0532d726bc3c324a747c9e99714.php:290)
+[stacktrace]
+#0 D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/Foundation/Bootstrap/HandleExceptions.php(258): Illuminate/Foundation/Bootstrap/HandleExceptions->handleError(2, 'Undefined prope...', 'D://Working//Code...', 290)
+#1 D:/Working/Code Disk/works fahd/beauty-salon/storage/framework/views/3345b0532d726bc3c324a747c9e99714.php(290): Illuminate/Foundation/Bootstrap/HandleExceptions->{closure:Illuminate/Foundation/Bootstrap/HandleExceptions::forwardsTo():257}(2, 'Undefined prope...', 'D://Working//Code...', 290)
+#2 D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/Filesystem/Filesystem.php(123): require('D://Working//Code...')
+#3 D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/Filesystem/Filesystem.php(124): Illuminate/Filesystem/Filesystem::{closure:Illuminate/Filesystem/Filesystem::getRequire():120}()
+#4 D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/View/Engines/PhpEngine.php(57): Illuminate/Filesystem/Filesystem->getRequire('D://Working//Code...', Array)
+#5 D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/View/Engines/CompilerEngine.php(76): Illuminate/View/Engines/PhpEngine->evaluatePath('D://Working//Code...', Array)
+#6 D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/View/View.php(208): Illuminate/View/Engines/CompilerEngine->get('D://Working//Code...', Array)
+#7 D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/View/View.php(191): Illuminate/View/View->getContents()
+#8 D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/View/View.php(160): Illuminate/View/View->renderContents()
+#9 D:/Working/Code Disk/works fahd/beauty-salon/scratch/test_booking_payment_settings.php(76): Illuminate/View/View->render()
+#10 {main}
+"} 
+[2026-11-28 09:36:27] local.ERROR: Undefined property: stdClass::$site_name (View: D:\Working\Code Disk\works fahd\beauty-salon\resources\views\settings\theme_settings.blade.php) {"userId":1,"exception":"[object] (Illuminate\\View\\ViewException(code: 0): Undefined property: stdClass::$site_name (View: D:\\Working\\Code Disk\\works fahd\\beauty-salon\\resources\\views\\settings\\theme_settings.blade.php) at D:/Working/Code Disk/works fahd/beauty-salon/storage/framework/views/3345b0532d726bc3c324a747c9e99714.php:290)
+[stacktrace]
+#0 D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/View/Engines/PhpEngine.php(59): Illuminate/View/Engines/CompilerEngine->handleViewException(Object(ErrorException), 0)
+#1 D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/View/Engines/CompilerEngine.php(76): Illuminate/View/Engines/PhpEngine->evaluatePath('D://Working//Code...', Array)
+#2 D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/View/View.php(208): Illuminate/View/Engines/CompilerEngine->get('D://Working//Code...', Array)
+#3 D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/View/View.php(191): Illuminate/View/View->getContents()
+#4 D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/View/View.php(160): Illuminate/View/View->renderContents()
+#5 D:/Working/Code Disk/works fahd/beauty-salon/scratch/test_booking_payment_settings.php(76): Illuminate/View/View->render()
+#6 {main}
+
+[previous exception] [object] (ErrorException(code: 0): Undefined property: stdClass::$site_name at D:/Working/Code Disk/works fahd/beauty-salon/storage/framework/views/3345b0532d726bc3c324a747c9e99714.php:290)
+[stacktrace]
+#0 D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/Foundation/Bootstrap/HandleExceptions.php(258): Illuminate/Foundation/Bootstrap/HandleExceptions->handleError(2, 'Undefined prope...', 'D://Working//Code...', 290)
+#1 D:/Working/Code Disk/works fahd/beauty-salon/storage/framework/views/3345b0532d726bc3c324a747c9e99714.php(290): Illuminate/Foundation/Bootstrap/HandleExceptions->{closure:Illuminate/Foundation/Bootstrap/HandleExceptions::forwardsTo():257}(2, 'Undefined prope...', 'D://Working//Code...', 290)
+#2 D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/Filesystem/Filesystem.php(123): require('D://Working//Code...')
+#3 D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/Filesystem/Filesystem.php(124): Illuminate/Filesystem/Filesystem::{closure:Illuminate/Filesystem/Filesystem::getRequire():120}()
+#4 D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/View/Engines/PhpEngine.php(57): Illuminate/Filesystem/Filesystem->getRequire('D://Working//Code...', Array)
+#5 D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/View/Engines/CompilerEngine.php(76): Illuminate/View/Engines/PhpEngine->evaluatePath('D://Working//Code...', Array)
+#6 D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/View/View.php(208): Illuminate/View/Engines/CompilerEngine->get('D://Working//Code...', Array)
+#7 D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/View/View.php(191): Illuminate/View/View->getContents()
+#8 D:/Working/Code Disk/works fahd/beauty-salon/vendor/laravel/framework/src/Illuminate/View/View.php(160): Illuminate/View/View->renderContents()
+#9 D:/Working/Code Disk/works fahd/beauty-salon/scratch/test_booking_payment_settings.php(76): Illuminate/View/View->render()
+#10 {main}
+"} 
+[2026-12-01 11:26:06] local.INFO: [DEV/MOCK] Automation SMS to 9898989899: Hi ahsan javed, your booking for hair cutting on 01 Dec, 2026 at 12:00 PM is confirmed! Tracking: http://127.0.0.1:8000/book/beauty-salon/confirmed/32  
+[2026-12-01 11:26:12] local.INFO: Automation Email dispatched to developersgut@gmail.com: Booking Confirmation - Beauty Salon  

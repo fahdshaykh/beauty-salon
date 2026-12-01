@@ -28,6 +28,7 @@ use DB;
 
 
 
+
 use Str;
 
 use File;
@@ -63,29 +64,11 @@ class SettingController extends Controller
 
 
     public function theme_settings()
-
-
-
     {   
-
-
-
         $settings = DB::table('company_settings')->where('company_id', auth()->user()->company_id)->first();
-
-   
-
-     
-
         $email = DB::table('email_settings')->where('company_id', auth()->user()->company_id)->get();
 
-     
-
-
-
-        return view('settings.theme_settings',compact('email','settings'));
-
-
-
+        return view('settings.theme_settings', compact('email', 'settings'));
     }
 
 
