@@ -13,7 +13,7 @@
                 <p class="text-muted small mb-0">Customize your public single-page booking link, branding, and layout blocks</p>
             </div>
             <div>
-                <a href="{{ url('/book/' . $setting->slug) }}" target="_blank" class="btn btn-outline-primary btn-icon-text mr-2">
+                <a href="{{ url('/book/' . $setting->slug) }}" id="headerViewLiveBtn" target="_blank" class="btn btn-outline-primary btn-icon-text mr-2">
                     <i class="fas fa-external-link-alt btn-icon-prepend"></i> View Live Page
                 </a>
             </div>
@@ -44,7 +44,7 @@
                     </div>
                     <div class="col-md-4 text-center text-md-right">
                         <div class="d-inline-block bg-white p-2 rounded shadow-sm text-center">
-                            <img src="https://api.qrserver.com/v1/create-qr-code/?size=100x100&data={{ urlencode(url('/book/' . $setting->slug)) }}" alt="QR Code" width="90" height="90">
+                            <img id="publicBookingQr" src="https://api.qrserver.com/v1/create-qr-code/?size=100x100&data={{ urlencode(url('/book/' . $setting->slug)) }}" alt="QR Code" width="90" height="90">
                             <div class="small font-weight-bold text-dark mt-1">Scan to Book</div>
                         </div>
                     </div>
@@ -85,8 +85,9 @@
 
                             <!-- TAB 1: Branding -->
                             <div class="tab-pane fade show active" id="branding" role="tabpanel">
-                                <form action="{{ route('booking_page.save') }}" method="POST" enctype="multipart/form-data">
+                                <form class="ajax-customizer-form" data-section="branding" action="{{ route('booking_page.save') }}" method="POST" enctype="multipart/form-data">
                                     @csrf
+                                    <input type="hidden" name="section" value="branding">
 
                                     <div class="form-group">
                                         <label class="font-weight-bold">Custom Page URL Slug <span class="text-danger">*</span></label>
@@ -113,30 +114,26 @@
                                         <div class="col-md-6 form-group">
                                             <label class="font-weight-bold">Primary Brand Color</label>
                                             <div class="input-group">
-                                                <input type="color" name="primary_color" class="form-control form-control-color" value="{{ old('primary_color', $setting->primary_color ?: '#4b49ac') }}" style="max-width: 60px; height: 38px;">
-                                                <input type="text" class="form-control" value="{{ old('primary_color', $setting->primary_color ?: '#4b49ac') }}" readonly>
+                                                <input type="color" name="primary_color" class="form-control form-control-color color-picker-sync" data-text="#primary_color_hex" value="{{ old('primary_color', $setting->primary_color ?: '#4b49ac') }}" style="max-width: 60px; height: 38px;">
+                                                <input type="text" id="primary_color_hex" class="form-control" value="{{ old('primary_color', $setting->primary_color ?: '#4b49ac') }}" readonly>
                                             </div>
                                         </div>
                                         <div class="col-md-6 form-group">
                                             <label class="font-weight-bold">Secondary Accent Color</label>
                                             <div class="input-group">
-                                                <input type="color" name="secondary_color" class="form-control form-control-color" value="{{ old('secondary_color', $setting->secondary_color ?: '#7978e9') }}" style="max-width: 60px; height: 38px;">
-                                                <input type="text" class="form-control" value="{{ old('secondary_color', $setting->secondary_color ?: '#7978e9') }}" readonly>
+                                                <input type="color" name="secondary_color" class="form-control form-control-color color-picker-sync" data-text="#secondary_color_hex" value="{{ old('secondary_color', $setting->secondary_color ?: '#7978e9') }}" style="max-width: 60px; height: 38px;">
+                                                <input type="text" id="secondary_color_hex" class="form-control" value="{{ old('secondary_color', $setting->secondary_color ?: '#7978e9') }}" readonly>
                                             </div>
                                         </div>
                                     </div>
 
                                     <div class="form-group">
                                         <label class="font-weight-bold">Hero Banner Background Image</label>
-                                        <input type="file" name="banner_image" class="form-control-file">
-                                        @if($setting->banner_image)
-                                            <div class="mt-2">
-                                                <img src="{{ asset($setting->banner_image) }}" alt="Banner" width="160" class="img-thumbnail rounded">
-                                            </div>
-                                        @endif
+                                        <input type="file" name="banner_image" id="banner_image_input" class="form-control-file">
+                                        <div class="mt-2 {{ $setting->banner_image ? '' : 'd-none' }}" id="bannerPreviewWrap">
+                                            <img id="bannerPreviewImg" src="{{ $setting->banner_image ? asset($setting->banner_image) : '' }}" alt="Banner" width="160" class="img-thumbnail rounded">
+                                        </div>
                                     </div>
-
-                                    <input type="hidden" name="allowed_service_modes" value="{{ $setting->allowed_service_modes }}">
 
                                     <button type="submit" class="btn btn-primary font-weight-bold px-4 mt-2">
                                         <i class="fas fa-save mr-1"></i> Save Branding Settings
@@ -146,11 +143,9 @@
 
                             <!-- TAB 2: Options & Service Modes -->
                             <div class="tab-pane fade" id="modes" role="tabpanel">
-                                <form action="{{ route('booking_page.save') }}" method="POST">
+                                <form class="ajax-customizer-form" data-section="modes" action="{{ route('booking_page.save') }}" method="POST">
                                     @csrf
-                                    <input type="hidden" name="slug" value="{{ $setting->slug }}">
-                                    <input type="hidden" name="page_title" value="{{ $setting->page_title }}">
-                                    <input type="hidden" name="primary_color" value="{{ $setting->primary_color }}">
+                                    <input type="hidden" name="section" value="modes">
 
                                     <div class="form-group mb-4">
                                         <label class="font-weight-bold">Allowed Service Delivery Modes</label>
@@ -203,12 +198,9 @@
 
                             <!-- TAB 3: Block Layout Reordering -->
                             <div class="tab-pane fade" id="blocks" role="tabpanel">
-                                <form action="{{ route('booking_page.save') }}" method="POST">
+                                <form class="ajax-customizer-form" data-section="blocks" action="{{ route('booking_page.save') }}" method="POST">
                                     @csrf
-                                    <input type="hidden" name="slug" value="{{ $setting->slug }}">
-                                    <input type="hidden" name="page_title" value="{{ $setting->page_title }}">
-                                    <input type="hidden" name="primary_color" value="{{ $setting->primary_color }}">
-                                    <input type="hidden" name="allowed_service_modes" value="{{ $setting->allowed_service_modes }}">
+                                    <input type="hidden" name="section" value="blocks">
 
                                     <p class="text-muted small mb-3">
                                         <i class="fas fa-info-circle mr-1"></i> Below are the modular blocks of your booking page. You can customize their visibility:
@@ -242,7 +234,7 @@
 
                             <!-- TAB 4: Gemini AI Settings -->
                             <div class="tab-pane fade" id="ai" role="tabpanel">
-                                <form action="{{ route('booking_page.ai_settings') }}" method="POST">
+                                <form class="ajax-customizer-form" data-section="ai" action="{{ route('booking_page.ai_settings') }}" method="POST">
                                     @csrf
 
                                     <div class="form-group">
@@ -278,11 +270,11 @@
                 <div class="card shadow-sm border-0" style="border-radius: 14px;">
                     <div class="card-header bg-white py-3 border-bottom d-flex justify-content-between align-items-center">
                         <span class="font-weight-bold"><i class="fas fa-mobile-alt mr-1 text-primary"></i> Mobile Live Preview</span>
-                        <a href="{{ url('/book/' . $setting->slug) }}" target="_blank" class="small font-weight-bold text-primary">Open Full Page</a>
+                        <a href="{{ url('/book/' . $setting->slug) }}" id="previewOpenFullBtn" target="_blank" class="small font-weight-bold text-primary">Open Full Page</a>
                     </div>
                     <div class="card-body p-2 d-flex justify-content-center bg-light" style="border-bottom-left-radius: 14px; border-bottom-right-radius: 14px;">
                         <div style="width: 100%; max-width: 380px; height: 650px; border: 8px solid #334155; border-radius: 36px; overflow: hidden; box-shadow: 0 20px 35px rgba(0,0,0,0.15); background: #ffffff;">
-                            <iframe src="{{ url('/book/' . $setting->slug) }}" style="width: 100%; height: 100%; border: none;"></iframe>
+                            <iframe id="mobileLivePreviewIframe" src="{{ url('/book/' . $setting->slug) }}" style="width: 100%; height: 100%; border: none;"></iframe>
                         </div>
                     </div>
                 </div>
@@ -291,15 +283,102 @@
 
     </div>
 </div>
+@endsection
 
+@push('scripts')
 <script>
-    document.getElementById('btnCopyUrl').addEventListener('click', function () {
-        const copyInput = document.getElementById('publicBookingUrl');
-        copyInput.select();
-        copyInput.setSelectionRange(0, 99999);
-        navigator.clipboard.writeText(copyInput.value);
-        document.getElementById('copyBtnText').innerText = 'Copied!';
-        setTimeout(() => { document.getElementById('copyBtnText').innerText = 'Copy Link'; }, 2000);
+    $(function() {
+        var basePublicUrl = "{{ url('/book/' . $setting->slug) }}";
+
+        $('#btnCopyUrl').on('click', function () {
+            var copyInput = document.getElementById('publicBookingUrl');
+            copyInput.select();
+            copyInput.setSelectionRange(0, 99999);
+            navigator.clipboard.writeText(copyInput.value);
+            $('#copyBtnText').text('Copied!');
+            setTimeout(function() { $('#copyBtnText').text('Copy Link'); }, 2000);
+        });
+
+        $('.color-picker-sync').on('input change', function () {
+            var targetSelector = $(this).data('text');
+            if (targetSelector) {
+                $(targetSelector).val($(this).val());
+            }
+        });
+
+        $(document).on('submit', '.ajax-customizer-form', function (e) {
+            e.preventDefault();
+            var $form = $(this);
+            var $btn = $form.find('button[type="submit"]');
+            var originalHtml = $btn.html();
+            var formData = new FormData(this);
+
+            $btn.prop('disabled', true).html('<i class="fas fa-spinner fa-spin mr-1"></i> Saving...');
+
+            $.ajax({
+                url: $form.attr('action'),
+                type: 'POST',
+                data: formData,
+                processData: false,
+                contentType: false,
+                headers: {
+                    'Accept': 'application/json',
+                    'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content') || $form.find('input[name="_token"]').val()
+                },
+                success: function (res) {
+                    $btn.prop('disabled', false).html(originalHtml);
+                    var msg = (res && res.success) ? res.success : 'Settings updated successfully!';
+
+                    if (typeof showSuccessToast === 'function') {
+                        showSuccessToast(msg);
+                    } else if (typeof iziToast !== 'undefined') {
+                        iziToast.success({ title: 'Success!', message: msg, position: 'bottomCenter' });
+                    }
+
+                    if (res && res.public_url) {
+                        basePublicUrl = res.public_url;
+                        $('#publicBookingUrl').val(res.public_url);
+                        $('#headerViewLiveBtn').attr('href', res.public_url);
+                        $('#previewOpenFullBtn').attr('href', res.public_url);
+                        if (res.qr_url) {
+                            $('#publicBookingQr').attr('src', res.qr_url);
+                        }
+                    }
+
+                    if (res && res.banner_url) {
+                        $('#bannerPreviewImg').attr('src', res.banner_url);
+                        $('#bannerPreviewWrap').removeClass('d-none');
+                        $('#banner_image_input').val('');
+                    }
+
+                    var iframe = document.getElementById('mobileLivePreviewIframe');
+                    if (iframe) {
+                        iframe.src = basePublicUrl + '?v=' + Date.now();
+                    }
+                },
+                error: function (xhr) {
+                    $btn.prop('disabled', false).html(originalHtml);
+                    var errMsg = 'Failed to save settings.';
+                    if (xhr.responseJSON) {
+                        if (xhr.responseJSON.errors) {
+                            var firstKey = Object.keys(xhr.responseJSON.errors)[0];
+                            if (firstKey && xhr.responseJSON.errors[firstKey].length) {
+                                errMsg = xhr.responseJSON.errors[firstKey][0];
+                            }
+                        } else if (xhr.responseJSON.message) {
+                            errMsg = xhr.responseJSON.message;
+                        }
+                    }
+                    if (typeof showDangerToast === 'function') {
+                        showDangerToast(errMsg);
+                    } else if (typeof iziToast !== 'undefined') {
+                        iziToast.error({ title: 'Error', message: errMsg, position: 'bottomCenter' });
+                    } else {
+                        alert(errMsg);
+                    }
+                }
+            });
+        });
     });
 </script>
-@endsection
+@endpush

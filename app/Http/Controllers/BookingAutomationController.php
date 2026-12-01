@@ -40,7 +40,7 @@ class BookingAutomationController extends Controller
             'email_template' => 'nullable|string|max:3000',
         ]);
 
-        BookingAutomation::updateOrCreate(
+        $automation = BookingAutomation::updateOrCreate(
             [
                 'company_id'    => $companyId,
                 'trigger_event' => $event,
@@ -53,6 +53,14 @@ class BookingAutomationController extends Controller
                 'email_template' => $request->email_template,
             ]
         );
+
+        if ($request->ajax() || $request->wantsJson()) {
+            return response()->json([
+                'success'    => 'Automation rule updated successfully!',
+                'event'      => $event,
+                'automation' => $automation,
+            ]);
+        }
 
         return back()->with('success', 'Automation rule updated successfully!');
     }

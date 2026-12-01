@@ -57,7 +57,7 @@
                 @endphp
                 <div class="col-lg-6 mb-4">
                     <div class="card shadow-sm border h-100" style="border-radius: 14px;">
-                        <form action="{{ route('booking_automations.update', $eventKey) }}" method="POST">
+                        <form class="ajax-automation-form" data-event="{{ $eventKey }}" action="{{ route('booking_automations.update', $eventKey) }}" method="POST">
                             @csrf
 
                             <div class="card-header bg-white py-3 border-bottom d-flex justify-content-between align-items-center">
@@ -116,3 +116,56 @@
     </div>
 </div>
 @endsection
+
+@push('scripts')
+<script>
+    $(document).on('submit', '.ajax-automation-form', function(e) {
+        e.preventDefault();
+        var $form = $(this);
+        var $btn = $form.find('button[type="submit"]');
+        var originalHtml = $btn.html();
+
+        $btn.prop('disabled', true).html('<i class="fas fa-spinner fa-spin mr-1"></i> Saving...');
+
+        $.ajax({
+            url: $form.attr('action'),
+            type: 'POST',
+            data: $form.serialize(),
+            headers: {
+                'Accept': 'application/json',
+                'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content') || $form.find('input[name="_token"]').val()
+            },
+            success: function(res) {
+                $btn.prop('disabled', false).html(originalHtml);
+                var msg = (res && res.success) ? res.success : 'Automation rule updated successfully!';
+                if (typeof showSuccessToast === 'function') {
+                    showSuccessToast(msg);
+                } else if (typeof iziToast !== 'undefined') {
+                    iziToast.success({ title: 'Success!', message: msg, position: 'bottomCenter' });
+                }
+            },
+            error: function(xhr) {
+                $btn.prop('disabled', false).html(originalHtml);
+                var errMsg = 'Failed to update automation rule.';
+                if (xhr.responseJSON) {
+                    if (xhr.responseJSON.errors) {
+                        var firstKey = Object.keys(xhr.responseJSON.errors)[0];
+                        if (firstKey && xhr.responseJSON.errors[firstKey].length) {
+                            errMsg = xhr.responseJSON.errors[firstKey][0];
+                        }
+                    } else if (xhr.responseJSON.message) {
+                        errMsg = xhr.responseJSON.message;
+                    }
+                }
+                if (typeof showDangerToast === 'function') {
+                    showDangerToast(errMsg);
+                } else if (typeof iziToast !== 'undefined') {
+                    iziToast.error({ title: 'Error', message: errMsg, position: 'bottomCenter' });
+                } else {
+                    alert(errMsg);
+                }
+            }
+        });
+    });
+</script>
+@endpush
