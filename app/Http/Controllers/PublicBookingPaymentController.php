@@ -236,10 +236,17 @@ class PublicBookingPaymentController extends Controller
 
         $paymentSetting = PaymentSetting::where('company_id', $company->id)->first();
 
-        if (!$paymentSetting || !$paymentSetting->is_paypal_enabled) {
+        if (!$paymentSetting || !$paymentSetting->is_paypal_enabled || empty($paymentSetting->paypal_client_id)) {
             return response()->json([
                 'success' => false,
                 'message' => 'PayPal is not currently configured for this provider.'
+            ], 422);
+        }
+
+        if (!$paymentSetting->isPaypalCurrencySupported()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'PayPal does not support ' . $paymentSetting->getCurrencyCode() . ' currency. Please choose a supported currency (USD, EUR, GBP, CAD, AUD) in Payment Gateways settings or pay via Card.'
             ], 422);
         }
 
@@ -247,8 +254,8 @@ class PublicBookingPaymentController extends Controller
         if (!$accessToken) {
             return response()->json([
                 'success' => false,
-                'message' => 'Unable to authenticate with PayPal. Please check API credentials.'
-            ], 500);
+                'message' => 'Unable to authenticate with PayPal. Please verify your PayPal Client ID and Secret in Payment Gateways settings.'
+            ], 422);
         }
 
         $advanceAmount = (float)($booking->advance_amount ?: $paymentSetting->calculateAdvanceAmount((float)$booking->total_price));
@@ -268,11 +275,11 @@ class PublicBookingPaymentController extends Controller
                     ],
                 ]],
                 'application_context' => [
-                    'brand_name'          => $company->company_name ?: 'Service Provider',
-                    'landing_page'        => 'BILLING',
-                    'user_action'         => 'PAY_NOW',
-                    'return_url'          => url('/book/' . $slug . '/payment/' . $booking->invoice),
-                    'cancel_url'          => url('/book/' . $slug . '/payment/' . $booking->invoice . '?canceled=1'),
+                    'brand_name'   => $company->company_name ?: 'Service Provider',
+                    'landing_page' => 'BILLING',
+                    'user_action'  => 'PAY_NOW',
+                    'return_url'   => route('public_booking.payment.paypal_success', ['slug' => $slug, 'invoice' => $booking->invoice]),
+                    'cancel_url'   => url('/book/' . $slug . '/payment/' . $booking->invoice . '?canceled=1'),
                 ],
             ];
 
@@ -280,10 +287,13 @@ class PublicBookingPaymentController extends Controller
                 ->post($baseUrl . '/v2/checkout/orders', $orderPayload);
 
             if ($response->successful()) {
-                $orderData = $response->json();
+                $orderData   = $response->json();
+                $approveLink = collect($orderData['links'] ?? [])->firstWhere('rel', 'approve');
+
                 return response()->json([
-                    'success'  => true,
-                    'order_id' => $orderData['id'],
+                    'success'     => true,
+                    'order_id'    => $orderData['id'],
+                    'approve_url' => $approveLink['href'] ?? null,
                 ]);
             } else {
                 Log::error('PayPal create order failed: ' . $response->body());
@@ -302,7 +312,7 @@ class PublicBookingPaymentController extends Controller
     }
 
     /**
-     * Capture PayPal Order upon customer approval.
+     * Capture PayPal Order upon customer approval (AJAX Smart Buttons).
      */
     public function paypalCaptureOrder(Request $request, string $slug, string $invoice)
     {
@@ -325,46 +335,15 @@ class PublicBookingPaymentController extends Controller
         }
 
         try {
-            $baseUrl = $paymentSetting->getPaypalBaseUrl();
+            $baseUrl  = $paymentSetting->getPaypalBaseUrl();
             $response = Http::withToken($accessToken)
                 ->withHeaders(['Content-Type' => 'application/json'])
                 ->post($baseUrl . '/v2/checkout/orders/' . $orderId . '/capture');
 
             if ($response->successful()) {
                 $captureData = $response->json();
-
                 if (($captureData['status'] ?? '') === 'COMPLETED') {
-                    $captureItem    = $captureData['purchase_units'][0]['payments']['captures'][0] ?? [];
-                    $captureId      = $captureItem['id'] ?? $orderId;
-                    $capturedAmount = (float)($captureItem['amount']['value'] ?? $booking->advance_amount);
-
-                    // Record payment
-                    BookingPayment::create([
-                        'company_id'      => $company->id,
-                        'booking_id'      => $booking->id,
-                        'amount'          => $capturedAmount,
-                        'payment_method'  => 'PayPal (' . $captureId . ')',
-                        'payment_details' => json_encode($captureData),
-                        'payment_file'    => null,
-                        'payment_date'    => now()->format('Y-m-d'),
-                        'payment_type'    => 'advance',
-                        'notes'           => 'Online advance payment via PayPal Checkout',
-                        'created_by'      => $booking->user_id,
-                    ]);
-
-                    $totalPaid = (float)$booking->amount_paid + $capturedAmount;
-                    $remaining = max(0, (float)$booking->total_price - $totalPaid);
-
-                    $booking->update([
-                        'amount_paid'        => $totalPaid,
-                        'amount_pending'     => $remaining,
-                        'payment_status'     => ($remaining <= 0) ? 'paid' : 'partially_paid',
-                        'advance_amount'     => $capturedAmount,
-                        'payment_instrument' => 'paypal',
-                    ]);
-
-                    // Trigger confirmed automation
-                    $this->automationService->trigger('booking_confirmed', $booking);
+                    $this->recordPaypalCapture($company, $booking, $captureData, $orderId);
 
                     return response()->json([
                         'success'      => true,
@@ -386,5 +365,96 @@ class PublicBookingPaymentController extends Controller
                 'message' => 'Failed to capture payment: ' . $e->getMessage()
             ], 500);
         }
+    }
+
+    /**
+     * Handle PayPal Checkout redirect return (fallback button flow).
+     */
+    public function paypalSuccess(Request $request, string $slug, string $invoice)
+    {
+        $orderId = $request->query('token');
+        if (empty($orderId)) {
+            return redirect()->route('public_booking.payment', ['slug' => $slug, 'invoice' => $invoice])
+                ->with('error', 'Missing PayPal order token.');
+        }
+
+        $pageSetting    = BookingPageSetting::where('slug', $slug)->firstOrFail();
+        $company        = Company::findOrFail($pageSetting->company_id);
+        $booking        = ServiceBooking::where('company_id', $company->id)->where('invoice', $invoice)->firstOrFail();
+        $paymentSetting = PaymentSetting::where('company_id', $company->id)->firstOrFail();
+        $accessToken    = $paymentSetting->getPaypalAccessToken();
+
+        if (!$accessToken) {
+            return redirect()->route('public_booking.payment', ['slug' => $slug, 'invoice' => $invoice])
+                ->with('error', 'PayPal authentication failed.');
+        }
+
+        try {
+            $baseUrl  = $paymentSetting->getPaypalBaseUrl();
+            $response = Http::withToken($accessToken)
+                ->withHeaders(['Content-Type' => 'application/json'])
+                ->post($baseUrl . '/v2/checkout/orders/' . $orderId . '/capture');
+
+            if ($response->successful()) {
+                $captureData = $response->json();
+                if (($captureData['status'] ?? '') === 'COMPLETED') {
+                    $this->recordPaypalCapture($company, $booking, $captureData, $orderId);
+
+                    return redirect()->route('public_booking.confirmed', ['slug' => $slug, 'invoice' => $invoice])
+                        ->with('payment_success', 'Your advance deposit has been successfully paid via PayPal!');
+                }
+            }
+
+            Log::error('PayPal redirect capture error: ' . $response->body());
+        } catch (\Exception $e) {
+            Log::error('PayPal Redirect Capture Exception: ' . $e->getMessage());
+        }
+
+        return redirect()->route('public_booking.payment', ['slug' => $slug, 'invoice' => $invoice])
+            ->with('error', 'PayPal payment could not be completed. Please try again.');
+    }
+
+    /**
+     * Persist captured PayPal deposit once and trigger confirmation automation.
+     */
+    protected function recordPaypalCapture(Company $company, ServiceBooking $booking, array $captureData, string $orderId): void
+    {
+        $captureItem    = $captureData['purchase_units'][0]['payments']['captures'][0] ?? [];
+        $captureId      = $captureItem['id'] ?? $orderId;
+        $capturedAmount = (float)($captureItem['amount']['value'] ?? $booking->advance_amount);
+
+        $exists = BookingPayment::where('booking_id', $booking->id)
+            ->where('payment_method', 'PayPal (' . $captureId . ')')
+            ->exists();
+
+        if ($exists) {
+            return;
+        }
+
+        BookingPayment::create([
+            'company_id'      => $company->id,
+            'booking_id'      => $booking->id,
+            'amount'          => $capturedAmount,
+            'payment_method'  => 'PayPal (' . $captureId . ')',
+            'payment_details' => json_encode($captureData),
+            'payment_file'    => null,
+            'payment_date'    => now()->format('Y-m-d'),
+            'payment_type'    => 'advance',
+            'notes'           => 'Online advance payment via PayPal Checkout',
+            'created_by'      => $booking->user_id,
+        ]);
+
+        $totalPaid = (float)$booking->amount_paid + $capturedAmount;
+        $remaining = max(0, (float)$booking->total_price - $totalPaid);
+
+        $booking->update([
+            'amount_paid'        => $totalPaid,
+            'amount_pending'     => $remaining,
+            'payment_status'     => ($remaining <= 0) ? 'paid' : 'partially_paid',
+            'advance_amount'     => $capturedAmount,
+            'payment_instrument' => 'paypal',
+        ]);
+
+        $this->automationService->trigger('booking_confirmed', $booking);
     }
 }

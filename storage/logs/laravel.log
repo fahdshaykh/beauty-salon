@@ -3072,3 +3072,7 @@ Stack trace:
 "} 
 [2026-12-01 11:26:06] local.INFO: [DEV/MOCK] Automation SMS to 9898989899: Hi ahsan javed, your booking for hair cutting on 01 Dec, 2026 at 12:00 PM is confirmed! Tracking: http://127.0.0.1:8000/book/beauty-salon/confirmed/32  
 [2026-12-01 11:26:12] local.INFO: Automation Email dispatched to developersgut@gmail.com: Booking Confirmation - Beauty Salon  
+[2026-12-01 12:03:21] local.INFO: [DEV/MOCK] Automation SMS to 2342341238: Hi waleed ijaz, your booking for bear cutting, hair color on 01 Dec, 2026 at 01:00 PM is confirmed! Tracking: http://127.0.0.1:8000/book/beauty-salon/confirmed/33  
+[2026-12-01 12:03:26] local.INFO: Automation Email dispatched to waleed@customer.com: Booking Confirmation - Beauty Salon  
+[2026-12-01 12:05:18] local.INFO: [DEV/MOCK] Automation SMS to 45454545: Hi waseem alam, your booking for hair cutting, bear cutting on 01 Dec, 2026 at 03:00 PM is confirmed! Tracking: http://127.0.0.1:8000/book/beauty-salon/confirmed/34  
+[2026-12-01 12:05:27] local.INFO: Automation Email dispatched to waseed@customer.com: Booking Confirmation - Beauty Salon  

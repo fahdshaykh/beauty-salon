@@ -35,6 +35,20 @@ class PaymentSetting extends Model
         'advance_payment_value' => 'float',
     ];
 
+    public const PAYPAL_SUPPORTED_CURRENCIES = [
+        'AUD', 'BRL', 'CAD', 'CNY', 'CZK', 'DKK', 'EUR', 'HKD', 'HUF',
+        'ILS', 'JPY', 'MYR', 'MXN', 'TWD', 'NZD', 'NOK', 'PHP', 'PLN',
+        'GBP', 'RUB', 'SGD', 'SEK', 'CHF', 'THB', 'USD',
+    ];
+
+    /**
+     * Determine whether the configured currency is supported by PayPal Checkout.
+     */
+    public function isPaypalCurrencySupported(): bool
+    {
+        return in_array($this->getCurrencyCode(), self::PAYPAL_SUPPORTED_CURRENCIES, true);
+    }
+
     public function company()
     {
         return $this->belongsTo(\App\Company::class, 'company_id');

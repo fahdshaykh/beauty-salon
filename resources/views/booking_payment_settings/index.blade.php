@@ -1,6 +1,9 @@
 @extends('layouts.admin')
 
+@section('title', 'Payment Gateways & Deposit Settings | ' . Session::get('site_name'))
+
 @section('content')
+<div class="main-panel">
 <div class="content-wrapper">
     <!-- Page Header & Breadcrumbs -->
     <div class="page-header d-flex justify-content-between align-items-center mb-4">
@@ -72,9 +75,8 @@
                 <div class="row">
                     <div class="col-md-4 mb-3">
                         <label class="font-weight-bold small">Deposit Calculation Type <span class="text-danger">*</span></label>
-                        <select name="advance_payment_type" id="adv_pay_type" class="form-control" onchange="handleDepositTypeChange(this.value)">
+                        <select name="advance_payment_type" id="adv_pay_type" class="js-example-basic-single w-100" onchange="handleDepositTypeChange(this.value)">
                             <option value="percentage" {{ ($paymentSettings->advance_payment_type ?? 'percentage') == 'percentage' ? 'selected' : '' }}>Percentage of Total Booking (%)</option>
-                            <option value="fixed" {{ ($paymentSettings->advance_payment_type ?? '') == 'fixed' ? 'selected' : '' }}>Fixed Flat Amount</option>
                             <option value="full" {{ ($paymentSettings->advance_payment_type ?? '') == 'full' ? 'selected' : '' }}>Full Payment Required (100%)</option>
                         </select>
                     </div>
@@ -95,7 +97,7 @@
 
                     <div class="col-md-4 mb-3">
                         <label class="font-weight-bold small">Currency <span class="text-danger">*</span></label>
-                        <select name="currency" id="adv_pay_currency" class="form-control" onchange="handleCurrencyChange(this.value)">
+                        <select name="currency" id="adv_pay_currency" class="js-example-basic-single w-100" onchange="handleCurrencyChange(this.value)">
                             @php
                                 $currencyList = [
                                     'USD' => 'USD ($) - US Dollar',
@@ -195,6 +197,10 @@
                         </label>
                     </div>
                     <div class="card-body p-4">
+                        <div id="paypal-currency-warning" class="alert alert-warning small py-2 px-3 mb-3 {{ in_array($paymentSettings->currency ?? 'USD', \App\Models\PaymentSetting::PAYPAL_SUPPORTED_CURRENCIES) ? 'd-none' : '' }}">
+                            <i class="fas fa-exclamation-triangle mr-1"></i>
+                            <strong>Currency Note:</strong> PayPal does not support <span id="paypal-unsupported-cur">{{ $paymentSettings->currency ?? 'USD' }}</span>. To accept PayPal payments, select a PayPal-supported currency (USD, EUR, GBP, CAD, or AUD).
+                        </div>
                         <div id="paypal-config-box" style="{{ ($paymentSettings->is_paypal_enabled ?? false) ? '' : 'display:none;' }}">
                             <div class="form-group mb-3">
                                 <label class="small font-weight-bold">Environment Mode</label>
@@ -242,9 +248,10 @@
         </div>
     </form>
 </div>
+</div>
 @endsection
 
-@section('scripts')
+@push('scripts')
 <script>
     function toggleMasterPaymentStatus(isChecked) {
         var status = isChecked ? 1 : 0;
@@ -297,6 +304,13 @@
     function handleCurrencyChange(val) {
         if ($('#adv_pay_type').val() === 'fixed') {
             $('#adv_pay_unit').text(val);
+        }
+        var paypalSupported = @json(\App\Models\PaymentSetting::PAYPAL_SUPPORTED_CURRENCIES);
+        if (paypalSupported.indexOf(val) === -1) {
+            $('#paypal-unsupported-cur').text(val);
+            $('#paypal-currency-warning').removeClass('d-none');
+        } else {
+            $('#paypal-currency-warning').addClass('d-none');
         }
     }
 
@@ -351,4 +365,4 @@
         });
     });
 </script>
-@endsection
+@endpush

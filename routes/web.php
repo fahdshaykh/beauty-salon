@@ -119,6 +119,7 @@ Route::post('/book/{slug}/payment/{invoice}/stripe', [PublicBookingPaymentContro
 Route::get('/book/{slug}/payment/{invoice}/stripe-success', [PublicBookingPaymentController::class, 'stripeSuccess'])->name('public_booking.payment.stripe_success');
 Route::post('/book/{slug}/payment/{invoice}/paypal/create-order', [PublicBookingPaymentController::class, 'paypalCreateOrder'])->name('public_booking.payment.paypal_create');
 Route::post('/book/{slug}/payment/{invoice}/paypal/capture-order', [PublicBookingPaymentController::class, 'paypalCaptureOrder'])->name('public_booking.payment.paypal_capture');
+Route::get('/book/{slug}/payment/{invoice}/paypal-success', [PublicBookingPaymentController::class, 'paypalSuccess'])->name('public_booking.payment.paypal_success');
 
 Route::get('sms-invoice-mail/{id}/{company}', [MailController::class, 'sms_invoice_mail'])->name('sms.invoice.mail');
 Route::get('optout/{companyid}/{customerid}/{opt}', [MarketingController::class, 'emailoptout'])

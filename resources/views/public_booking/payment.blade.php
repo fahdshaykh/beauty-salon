@@ -137,6 +137,30 @@
             box-shadow: 0 6px 18px rgba(99, 91, 255, 0.4);
         }
 
+        .btn-paypal-pay {
+            background: linear-gradient(135deg, #0070ba 0%, #003087 100%);
+            color: #ffffff;
+            font-weight: 700;
+            font-size: 15px;
+            border: none;
+            border-radius: 12px;
+            padding: 14px 20px;
+            width: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            box-shadow: 0 4px 12px rgba(0, 48, 135, 0.25);
+            transition: all 0.2s ease;
+            cursor: pointer;
+        }
+
+        .btn-paypal-pay:hover {
+            color: #ffffff;
+            transform: translateY(-1px);
+            box-shadow: 0 6px 18px rgba(0, 48, 135, 0.35);
+        }
+
         .security-badge {
             display: flex;
             align-items: center;
@@ -294,7 +318,21 @@
                                 <span class="badge badge-info px-2 py-1 font-weight-bold">Safe & Fast</span>
                             </div>
 
-                            <div id="paypal-button-container" class="mt-2"></div>
+                            @if(!$paymentSetting->isPaypalCurrencySupported())
+                                <div class="alert alert-warning mb-0 small border-0" style="border-radius: 10px; background: #fffbeb; color: #92400e;">
+                                    <i class="fas fa-exclamation-circle mr-1"></i>
+                                    PayPal Checkout does not support <strong>{{ $paymentSetting->getCurrencyCode() }}</strong> currency natively. Please pay using Credit or Debit Card above, or change the store currency to a PayPal-supported currency (such as USD, EUR, GBP, CAD, or AUD) in Payment Gateways settings.
+                                </div>
+                            @else
+                                <div id="paypal-button-container" class="mt-2"></div>
+
+                                <div id="paypal-fallback-wrap" class="mt-2">
+                                    <button type="button" class="btn-paypal-pay" id="btnPayWithPaypal" onclick="payWithPayPalFallback()">
+                                        <i class="fab fa-paypal"></i> Pay {{ $paymentSetting->getCurrencySymbol() }}{{ number_format($advanceAmount, 2) }} with PayPal
+                                    </button>
+                                    <div id="paypal-error-msg" class="alert alert-danger mt-2 mb-0 small d-none"></div>
+                                </div>
+                            @endif
                         </div>
                     @endif
 
@@ -341,10 +379,40 @@
     </script>
 
     <!-- PayPal SDK Integration -->
-    @if($paymentSetting->is_paypal_enabled && !empty($paymentSetting->paypal_client_id))
+    @if($paymentSetting->is_paypal_enabled && !empty($paymentSetting->paypal_client_id) && $paymentSetting->isPaypalCurrencySupported())
     <script src="https://www.paypal.com/sdk/js?client-id={{ trim($paymentSetting->paypal_client_id) }}&currency={{ $paymentSetting->getCurrencyCode() }}"></script>
     <script>
-        if (typeof paypal !== 'undefined') {
+        var paypalLabelHtml = '<i class="fab fa-paypal"></i> Pay {{ $paymentSetting->getCurrencySymbol() }}{{ number_format($advanceAmount, 2) }} with PayPal';
+
+        function payWithPayPalFallback() {
+            var btn = $('#btnPayWithPaypal');
+            var errBox = $('#paypal-error-msg');
+            errBox.addClass('d-none').text('');
+            btn.prop('disabled', true).html('<i class="fas fa-spinner fa-spin mr-2"></i> Connecting to PayPal...');
+
+            $.ajax({
+                url: "{{ route('public_booking.payment.paypal_create', ['slug' => $pageSetting->slug, 'invoice' => $booking->invoice]) }}",
+                type: 'POST',
+                headers: {
+                    'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content')
+                },
+                success: function(res) {
+                    if (res.success && res.approve_url) {
+                        window.location.href = res.approve_url;
+                    } else {
+                        btn.prop('disabled', false).html(paypalLabelHtml);
+                        errBox.removeClass('d-none').text(res.message || 'Unable to initiate PayPal checkout.');
+                    }
+                },
+                error: function(xhr) {
+                    btn.prop('disabled', false).html(paypalLabelHtml);
+                    var err = xhr.responseJSON && xhr.responseJSON.message ? xhr.responseJSON.message : 'Unable to connect to PayPal.';
+                    errBox.removeClass('d-none').text(err);
+                }
+            });
+        }
+
+        if (typeof paypal !== 'undefined' && typeof paypal.Buttons === 'function') {
             paypal.Buttons({
                 createOrder: function(data, actions) {
                     return fetch("{{ route('public_booking.payment.paypal_create', ['slug' => $pageSetting->slug, 'invoice' => $booking->invoice]) }}", {
@@ -384,9 +452,14 @@
                 },
                 onError: function(err) {
                     console.error('PayPal Error:', err);
-                    alert('PayPal encountered an error. Please try again or use another payment method.');
+                    $('#paypal-error-msg').removeClass('d-none').text(err && err.message ? err.message : 'PayPal encountered an error. Please try again or use Card checkout.');
                 }
-            }).render('#paypal-button-container');
+            }).render('#paypal-button-container').then(function() {
+                $('#paypal-fallback-wrap').hide();
+            }).catch(function(err) {
+                console.error('PayPal Render Error:', err);
+                $('#paypal-fallback-wrap').show();
+            });
         }
     </script>
     @endif
