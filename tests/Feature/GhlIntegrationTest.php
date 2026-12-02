@@ -74,7 +74,8 @@ class GhlIntegrationTest extends TestCase
         $response->assertSee('Connection Settings');
         $response->assertSee('Customer Sync Rules');
         $response->assertSee('Synchronization History');
-        $response->assertSee('<div class="collapse show" id="icons"', false);
+        $response->assertSee('<div class="collapse show" id="crmIntegration"', false);
+        $response->assertDontSee('<div class="collapse show" id="icons"', false);
         $response->assertSee(route('integrations.index'), false);
 
         // Unauthorized staff without 'crm integrations' permission must get 403

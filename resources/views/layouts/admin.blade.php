@@ -864,7 +864,7 @@
                         </li>
                     @endrole
 
-                    @if(auth()->user()->can('view settings') || auth()->user()->can('crm integrations'))
+                    @can('view settings')
                         @php
                             $isThemeSetting =
                                 request()->routeIs('theme.settings', 'theme.edit') || request()->is('theme-settings*');
@@ -875,8 +875,7 @@
                             $isSettings =
                                 $isThemeSetting ||
                                 $isPaymentMethods ||
-                                $isIntegrations ||
-                                request()->is('settings*') ||
+                                (request()->is('settings*') && !$isIntegrations) ||
                                 request()->is('message-setting*') ||
                                 request()->is('email-settings*') ||
                                 request()->is('review-settings*');
@@ -907,17 +906,12 @@
                                     <li class="nav-item"> <a class="nav-link {{ $isPaymentMethods ? 'active' : '' }}"
                                             href="{{ route('payment-methods.index') }}"> Payment Methods</a></li>
                                     @endcan
-
-                                    @can('crm integrations')
-                                    <li class="nav-item"> <a class="nav-link {{ $isIntegrations ? 'active' : '' }}"
-                                            href="{{ route('integrations.index') }}"> Integrations</a></li>
-                                    @endcan
                                 </ul>
 
                             </div>
 
                         </li>
-                    @endif
+                    @endcan
 
 
                     @can('booking settings')
@@ -966,6 +960,39 @@
                     @endcan
 
                     {{-- add menu for third party CRM menu --}}
+                    @can('crm integrations')
+                        @php
+                            $isCrmIntegrations =
+                                request()->routeIs('integrations.*') || request()->is('settings/integrations*');
+                        @endphp
+                        <li class="nav-item {{ $isCrmIntegrations ? 'active' : '' }}">
+
+                            <a class="nav-link" data-toggle="collapse" href="#crmIntegration"
+                                aria-expanded="{{ $isCrmIntegrations ? 'true' : 'false' }}" aria-controls="crmIntegration">
+
+                                <i class="fas fa-plug menu-icon"></i>
+
+                                <span class="menu-title">CRM Integration</span>
+
+                                <i class="menu-arrow"></i>
+
+                            </a>
+
+                            <div class="collapse {{ $isCrmIntegrations ? 'show' : '' }}" id="crmIntegration"
+                                data-parent="#sidebar .nav">
+
+                                <ul class="nav flex-column sub-menu">
+                                    <li class="nav-item">
+                                        <a class="nav-link {{ $isCrmIntegrations ? 'active' : '' }}"
+                                            href="{{ route('integrations.index') }}">GoHighLevel</a>
+                                    </li>
+                                </ul>
+
+                            </div>
+
+                        </li>
+                    @endcan
+                    
 
                     @can('view expenses')
                         @php
