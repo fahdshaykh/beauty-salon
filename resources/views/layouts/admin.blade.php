@@ -598,18 +598,12 @@
 
                     @can('view bookings')
                         @php
-                            $isBookingCustomizer = request()->routeIs('booking_page.*');
-                            $isBookingAutomations = request()->routeIs('booking_automations.*');
-                            $isBookingPaymentSettings = request()->routeIs('booking_payment_settings.*');
                             $isBookings =
                                 request()->is('service-bookings*') ||
                                 request()->is('service_bookings*') ||
                                 request()->is('view-booking*') ||
                                 request()->is('show-job-detail*') ||
-                                request()->routeIs('service-bookings.*') ||
-                                $isBookingCustomizer ||
-                                $isBookingAutomations ||
-                                $isBookingPaymentSettings;
+                                request()->routeIs('service-bookings.*');
                             $isBookingsCreate =
                                 request()->routeIs(
                                     'service-bookings.create',
@@ -618,7 +612,7 @@
                                 ) ||
                                 request()->is('service-bookings/*create*') ||
                                 request()->is('get-booking-date*');
-                            $isBookingsList = $isBookings && !$isBookingsCreate && !$isBookingCustomizer && !$isBookingAutomations && !$isBookingPaymentSettings;
+                            $isBookingsList = $isBookings && !$isBookingsCreate;
                         @endphp
                         <li class="nav-item {{ $isBookings ? 'active' : '' }}">
 
@@ -646,15 +640,6 @@
                                                 href="{{ url('service-bookings/service-bookings-create') }}">Create
                                                 Booking</a></li>
                                     @endcan
-
-                                    <li class="nav-item"><a class="nav-link {{ $isBookingCustomizer ? 'active' : '' }}"
-                                            href="{{ route('booking_page.customizer') }}">Booking Page Builder</a></li>
-
-                                    <li class="nav-item"><a class="nav-link {{ $isBookingAutomations ? 'active' : '' }}"
-                                            href="{{ route('booking_automations.index') }}">Booking Automations</a></li>
-
-                                    <li class="nav-item"><a class="nav-link {{ $isBookingPaymentSettings ? 'active' : '' }}"
-                                            href="{{ route('booking_payment_settings.index') }}">Payment Gateways</a></li>
 
                                 </ul>
 
@@ -916,6 +901,48 @@
                                     @endcan
                                     <li class="nav-item"> <a class="nav-link {{ $isPaymentMethods ? 'active' : '' }}"
                                             href="{{ route('payment-methods.index') }}"> Payment Methods</a></li>
+                                </ul>
+
+                            </div>
+
+                        </li>
+                    @endcan
+
+
+                    @can('view bookings')
+                        @php
+                            $isBookingCustomizer = request()->routeIs('booking_page.*');
+                            $isBookingAutomations = request()->routeIs('booking_automations.*');
+                            $isBookingPaymentSettings = request()->routeIs('booking_payment_settings.*');
+                            $isPublicBookingSettings = $isBookingCustomizer || $isBookingAutomations || $isBookingPaymentSettings;
+                        @endphp
+                        <li class="nav-item {{ $isPublicBookingSettings ? 'active' : '' }}">
+
+                            <a class="nav-link" data-toggle="collapse" href="#publicBookingSettings"
+                                aria-expanded="{{ $isPublicBookingSettings ? 'true' : 'false' }}" aria-controls="publicBookingSettings">
+
+                                <i class="fas fa-globe menu-icon"></i>
+
+                                <span class="menu-title">Booking Settings</span>
+
+                                <i class="menu-arrow"></i>
+
+                            </a>
+
+                            <div class="collapse {{ $isPublicBookingSettings ? 'show' : '' }}" id="publicBookingSettings"
+                                data-parent="#sidebar .nav">
+
+                                <ul class="nav flex-column sub-menu">
+
+                                    <li class="nav-item"><a class="nav-link {{ $isBookingCustomizer ? 'active' : '' }}"
+                                            href="{{ route('booking_page.customizer') }}">Booking Page Builder</a></li>
+
+                                    {{-- <li class="nav-item"><a class="nav-link {{ $isBookingAutomations ? 'active' : '' }}"
+                                            href="{{ route('booking_automations.index') }}">Booking Automations</a></li> --}}
+
+                                    <li class="nav-item"><a class="nav-link {{ $isBookingPaymentSettings ? 'active' : '' }}"
+                                            href="{{ route('booking_payment_settings.index') }}">Payment Gateways</a></li>
+
                                 </ul>
 
                             </div>
