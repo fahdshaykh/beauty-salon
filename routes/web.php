@@ -44,7 +44,8 @@ use App\Http\Controllers\{
     StripeController,
     TicketController,
     PaymentMethodController,
-    UserSettingController
+    UserSettingController,
+    CrmIntegrationController
 };
 // use App\Http\Controllers\Admin\CompanyLimitController;
 use Illuminate\Support\Facades\Route;
@@ -390,6 +391,18 @@ Route::middleware(['auth', 'company'])->group(function () {
     Route::post('payment-methods', [PaymentMethodController::class, 'store'])->name('payment-methods.store');
     Route::put('payment-methods/{id}', [PaymentMethodController::class, 'update'])->name('payment-methods.update');
     Route::delete('payment-methods/{id}', [PaymentMethodController::class, 'destroy'])->name('payment-methods.destroy');
+
+    // ── CRM Integrations (Settings -> Integrations) ──
+    Route::prefix('settings/integrations')->name('integrations.')->group(function () {
+        Route::get('/', [CrmIntegrationController::class, 'index'])->name('index');
+        Route::post('/ghl/connect', [CrmIntegrationController::class, 'connectGhl'])->name('ghl.connect');
+        Route::post('/ghl/disconnect', [CrmIntegrationController::class, 'disconnectGhl'])->name('ghl.disconnect');
+        Route::post('/ghl/sync-rules', [CrmIntegrationController::class, 'updateGhlSyncRules'])->name('ghl.sync_rules');
+        Route::post('/ghl/toggle-sync', [CrmIntegrationController::class, 'toggleGhlSync'])->name('ghl.toggle_sync');
+        Route::post('/ghl/refresh-pipelines', [CrmIntegrationController::class, 'refreshGhlPipelines'])->name('ghl.refresh_pipelines');
+        Route::post('/ghl/regenerate-webhook', [CrmIntegrationController::class, 'regenerateGhlWebhookToken'])->name('ghl.regenerate_webhook');
+        Route::post('/ghl/logs/{id}/retry', [CrmIntegrationController::class, 'retryGhlLog'])->name('ghl.retry_log');
+    });
 
     // ── Quotations ──
     Route::get('quotations', [QuoteController::class, 'index'])->name('quotations.index');

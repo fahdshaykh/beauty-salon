@@ -34,6 +34,11 @@ class Company extends Model
         return $this->hasOne(\App\Models\PaymentSetting::class, 'company_id');
     }
 
+    public function crmIntegrations()
+    {
+        return $this->hasMany(\App\Models\CrmIntegration::class, 'company_id');
+    }
+
     public function currentLimits()
     {
         $currentMonth = now()->format('Y-m');

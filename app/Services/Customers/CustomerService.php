@@ -38,6 +38,17 @@ class CustomerService
             $query->whereDate('created_at', '<=', $request->end_date);
         }
 
+        if ($request->filled('crm_source')) {
+            $source = $request->input('crm_source');
+            if ($source === 'direct') {
+                $query->where(function ($q) {
+                    $q->whereNull('crm_source')->orWhere('crm_source', '');
+                });
+            } else {
+                $query->where('crm_source', $source);
+            }
+        }
+
         $customers = $query->latest('created_at')
             ->paginate($rows)
             ->withQueryString();
@@ -97,6 +108,7 @@ class CustomerService
             'address',
             'private_notes',
             'referred_by',
+            'crm_source',
         ];
 
         $payload = array_intersect_key($data, array_flip($allowed));
@@ -109,7 +121,7 @@ class CustomerService
 
         $customer = Customer::create($payload);
 
-        LimitHelper::increment('customers');
+        LimitHelper::increment('customers', $companyId);
 
         return $customer;
     }

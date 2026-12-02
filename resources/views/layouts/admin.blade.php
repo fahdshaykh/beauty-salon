@@ -864,15 +864,18 @@
                         </li>
                     @endrole
 
-                    @can('view settings')
+                    @if(auth()->user()->can('view settings') || auth()->user()->can('crm integrations'))
                         @php
                             $isThemeSetting =
                                 request()->routeIs('theme.settings', 'theme.edit') || request()->is('theme-settings*');
                             $isPaymentMethods =
                                 request()->routeIs('payment-methods.*') || request()->is('payment-methods*');
+                            $isIntegrations =
+                                request()->routeIs('integrations.*') || request()->is('settings/integrations*');
                             $isSettings =
                                 $isThemeSetting ||
                                 $isPaymentMethods ||
+                                $isIntegrations ||
                                 request()->is('settings*') ||
                                 request()->is('message-setting*') ||
                                 request()->is('email-settings*') ||
@@ -904,12 +907,17 @@
                                     <li class="nav-item"> <a class="nav-link {{ $isPaymentMethods ? 'active' : '' }}"
                                             href="{{ route('payment-methods.index') }}"> Payment Methods</a></li>
                                     @endcan
+
+                                    @can('crm integrations')
+                                    <li class="nav-item"> <a class="nav-link {{ $isIntegrations ? 'active' : '' }}"
+                                            href="{{ route('integrations.index') }}"> Integrations</a></li>
+                                    @endcan
                                 </ul>
 
                             </div>
 
                         </li>
-                    @endcan
+                    @endif
 
 
                     @can('booking settings')
@@ -956,6 +964,8 @@
 
                         </li>
                     @endcan
+
+                    {{-- add menu for third party CRM menu --}}
 
                     @can('view expenses')
                         @php

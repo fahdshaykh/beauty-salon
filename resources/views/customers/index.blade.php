@@ -43,14 +43,24 @@
                     <div class="card-body pt-4">
                         <form method="GET" action="{{ route('customers.index') }}" class="row g-3">
                             <!-- Search Field -->
-                            <div class="col-md-4 mt-1">
+                            <div class="col-md-3 mt-1">
                                 <label for="search" class="form-label">Customer</label>
                                 <input type="text" name="search" id="search" class="form-control"
                                     value="{{ request('search') }}"
                                     placeholder="Enter name, phone, email, referred by...">
                             </div>
+                            <!-- Source Filter -->
+                            <div class="col-md-3 mt-1">
+                                <label for="crm_source" class="form-label">Source</label>
+                                <select name="crm_source" id="crm_source" class="form-control">
+                                    <option value="">All Sources</option>
+                                    <option value="direct" {{ request('crm_source') === 'direct' ? 'selected' : '' }}>Direct / Manual</option>
+                                    <option value="ghl" {{ request('crm_source') === 'ghl' ? 'selected' : '' }}>GoHighLevel (GHL)</option>
+                                    <option value="zoho" {{ request('crm_source') === 'zoho' ? 'selected' : '' }}>Zoho CRM</option>
+                                </select>
+                            </div>
                             <!-- Start Date -->
-                            <div class="col-md-4">
+                            <div class="col-md-3">
                                 <label for="start_date" class="form-label">Start Date</label>
                                 <div id="datepicker-popup-new" class="input-group date datepicker">
                                     <input type="text" name="start_date" id="start-date" class="form-control"
@@ -61,7 +71,7 @@
                                 </div>
                             </div>
                             <!-- End Date -->
-                            <div class="col-md-4">
+                            <div class="col-md-3">
                                 <label for="end_date" class="form-label">End Date</label>
                                 <div id="datepicker-popup-new2" class="input-group date datepicker">
                                     <input type="text" name="end_date" id="end-date" class="form-control"
@@ -118,6 +128,7 @@
                                         <th>E-Mail</th>
                                         <th>Address</th>
                                         <th>Referred By</th>
+                                        <th>Source</th>
                                         <th>Status</th>
                                         <th class="text-center" style="width: 80px;">Actions</th>
                                     </tr>
@@ -131,6 +142,17 @@
                                         <td>{{ $customer->email }}</td>
                                         <td>{{ $customer->address }}</td>
                                         <td>{{ $customer->referred_by }}</td>
+                                        <td>
+                                            @if($customer->crm_source === 'ghl')
+                                                <span class="badge badge-info px-2 py-1" title="Synced from GoHighLevel">GHL</span>
+                                            @elseif($customer->crm_source === 'zoho')
+                                                <span class="badge badge-primary px-2 py-1" title="Synced from Zoho CRM">Zoho</span>
+                                            @elseif(!empty($customer->crm_source))
+                                                <span class="badge badge-secondary px-2 py-1">{{ strtoupper($customer->crm_source) }}</span>
+                                            @else
+                                                <span class="badge badge-light text-muted px-2 py-1">Direct</span>
+                                            @endif
+                                        </td>
                                         <td>
                                             <label class="switch">
                                                 <input type="checkbox"
@@ -185,7 +207,7 @@
                                     @empty
 
                                     <tr style="text-align: center">
-                                        <td colspan='8'> No Data Available</td>
+                                        <td colspan='9'> No Data Available</td>
                                     </tr>
 
                                     @endforelse

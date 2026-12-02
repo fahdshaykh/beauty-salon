@@ -22,6 +22,8 @@ use App\Http\Controllers\Api\ExpenseController;
 
 use App\Http\Controllers\Api\QuoteController;
 
+use App\Http\Controllers\Api\GhlWebhookController;
+
 /*
 |--------------------------------------------------------------------------
 | API Routes
@@ -115,5 +117,9 @@ Route::post('/quotations/show', [QuoteController::class, 'show']);
 Route::post('/receiving-notification', [ServiceBookingController::class, 'receiving_notification']);
 
 Route::post('/send-invoice', [ServiceBookingController::class, 'send_invoice']);
+
+// Multi-tenant GoHighLevel Webhook Receiver
+Route::post('/webhooks/crm/ghl/{webhookToken}', [GhlWebhookController::class, 'handle'])
+    ->name('api.webhooks.crm.ghl');
 
 

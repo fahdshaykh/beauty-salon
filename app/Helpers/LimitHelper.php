@@ -2,14 +2,24 @@
 
 namespace App\Helpers;
 
+use App\Company;
 use App\Models\CompanyLimit;
 use Illuminate\Support\Facades\Auth;
 
 class LimitHelper
 {
-    public static function canCreate($resource)
+    protected static function resolveCompany(?int $companyId = null): ?Company
     {
-        $company = Auth::user()?->company;
+        if ($companyId !== null) {
+            return Company::find($companyId);
+        }
+
+        return Auth::user()?->company;
+    }
+
+    public static function canCreate($resource, ?int $companyId = null)
+    {
+        $company = static::resolveCompany($companyId);
         if (!$company) return true;
         $limits = $company->currentLimits();
 
@@ -26,9 +36,9 @@ class LimitHelper
         return $limits->$field < $max;
     }
 
-    public static function increment($resource)
+    public static function increment($resource, ?int $companyId = null)
     {
-        $company = Auth::user()?->company;
+        $company = static::resolveCompany($companyId);
         if (!$company) return;
         $limits = $company->currentLimits();
 
@@ -41,9 +51,10 @@ class LimitHelper
         return $company->currentLimits();
     }
 
-    public static function getUsage($resource)
+    public static function getUsage($resource, ?int $companyId = null)
     {
-        $company = Auth::user()->company;
+        $company = static::resolveCompany($companyId);
+        if (!$company) return ['used' => 0, 'limit' => '∞'];
         $limits = $company->currentLimits();
 
         if (!$limits) return ['used' => 0, 'limit' => '∞'];
