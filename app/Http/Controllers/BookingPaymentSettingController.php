@@ -45,7 +45,7 @@ class BookingPaymentSettingController extends Controller
 
         $validated = $request->validate([
             'advance_payment_type'   => 'required|in:percentage,fixed,full',
-            'advance_payment_value'  => 'nullable|numeric|min:0',
+            'advance_payment_value'  => 'nullable|numeric|min:0|max:100',
             'currency'               => 'required|string|max:10',
             'stripe_mode'            => 'required|in:sandbox,live',
             'stripe_publishable_key' => 'nullable|string|max:255',

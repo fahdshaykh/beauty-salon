@@ -86,7 +86,7 @@
                             {{ ($paymentSettings->advance_payment_type ?? 'percentage') == 'fixed' ? 'Fixed Deposit Amount' : 'Deposit Percentage (%)' }} <span class="text-danger">*</span>
                         </label>
                         <div class="input-group">
-                            <input type="number" step="0.01" min="0" name="advance_payment_value" class="form-control" value="{{ $paymentSettings->advance_payment_value ?? 20.00 }}">
+                            <input type="number" step="0.01" min="0" max="100" name="advance_payment_value" class="form-control" value="{{ $paymentSettings->advance_payment_value ?? 20.00 }}">
                             <div class="input-group-append">
                                 <span class="input-group-text font-weight-bold" id="adv_pay_unit">
                                     {{ ($paymentSettings->advance_payment_type ?? 'percentage') == 'fixed' ? ($paymentSettings->currency ?? 'USD') : '%' }}

@@ -899,8 +899,11 @@
                                         <li class="nav-item"> <a class="nav-link {{ $isThemeSetting ? 'active' : '' }}"
                                                 href="{{ url('theme-settings') }}"> General Setting</a></li>
                                     @endcan
+
+                                    @can('payment methods')
                                     <li class="nav-item"> <a class="nav-link {{ $isPaymentMethods ? 'active' : '' }}"
                                             href="{{ route('payment-methods.index') }}"> Payment Methods</a></li>
+                                    @endcan
                                 </ul>
 
                             </div>
@@ -909,7 +912,7 @@
                     @endcan
 
 
-                    @can('view bookings')
+                    @can('booking settings')
                         @php
                             $isBookingCustomizer = request()->routeIs('booking_page.*');
                             $isBookingAutomations = request()->routeIs('booking_automations.*');
@@ -923,7 +926,7 @@
 
                                 <i class="fas fa-globe menu-icon"></i>
 
-                                <span class="menu-title">Booking Settings</span>
+                                <span class="menu-title">Public Booking</span>
 
                                 <i class="menu-arrow"></i>
 
@@ -934,14 +937,18 @@
 
                                 <ul class="nav flex-column sub-menu">
 
+                                    @can('booking customizer')
                                     <li class="nav-item"><a class="nav-link {{ $isBookingCustomizer ? 'active' : '' }}"
                                             href="{{ route('booking_page.customizer') }}">Booking Page Builder</a></li>
+                                    @endcan
 
                                     {{-- <li class="nav-item"><a class="nav-link {{ $isBookingAutomations ? 'active' : '' }}"
                                             href="{{ route('booking_automations.index') }}">Booking Automations</a></li> --}}
 
+                                    @can('payment gateways')
                                     <li class="nav-item"><a class="nav-link {{ $isBookingPaymentSettings ? 'active' : '' }}"
                                             href="{{ route('booking_payment_settings.index') }}">Payment Gateways</a></li>
+                                    @endcan
 
                                 </ul>
 

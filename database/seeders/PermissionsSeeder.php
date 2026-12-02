@@ -86,7 +86,10 @@ class PermissionsSeeder extends Seeder
             'view awards', 'create awards', 'edit awards', 'delete awards',
 
             // Settings
-            // 'view settings',
+            'view settings', 'general settings', 'payment methods',
+            
+            // booking settings
+            'booking settings', 'booking automations', 'booking customizer', 'payment gateways',
 
             // Company Settings
             // 'general settings', 'email settings',
