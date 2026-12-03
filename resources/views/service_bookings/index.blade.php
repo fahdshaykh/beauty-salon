@@ -159,6 +159,86 @@
     .table-responsive {
         min-height: 250px;
     }
+
+    /* Status Dropdown Styling with Visible Arrow & Status Colors */
+    .booking-status-select {
+        min-width: 135px;
+        height: 32px !important;
+        padding: 4px 28px 4px 10px !important;
+        font-size: 12.5px !important;
+        font-weight: 600 !important;
+        border-radius: 6px !important;
+        cursor: pointer;
+        -webkit-appearance: none !important;
+        -moz-appearance: none !important;
+        appearance: none !important;
+        background-repeat: no-repeat !important;
+        background-position: right 9px center !important;
+        background-size: 11px 11px !important;
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='%23ffffff'%3E%3Cpath fill-rule='evenodd' d='M1.646 4.646a.5.5 0 0 1 .708 0L8 10.293l5.646-5.647a.5.5 0 0 1 .708.708l-6 6a.5.5 0 0 1-.708 0l-6-6a.5.5 0 0 1 0-.708z'/%3E%3C/svg%3E") !important;
+        transition: background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+    .booking-status-select:focus {
+        outline: none;
+        box-shadow: 0 0 0 0.18rem rgba(75, 73, 172, 0.25);
+    }
+    .booking-status-select.status-booked {
+        background-color: #ffffff !important;
+        color: #1e293b !important;
+        border: 1px solid #cbd5e1 !important;
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='%23475569'%3E%3Cpath fill-rule='evenodd' d='M1.646 4.646a.5.5 0 0 1 .708 0L8 10.293l5.646-5.647a.5.5 0 0 1 .708.708l-6 6a.5.5 0 0 1-.708 0l-6-6a.5.5 0 0 1 0-.708z'/%3E%3C/svg%3E") !important;
+    }
+    .booking-status-select.status-online {
+        background-color: #ffc107 !important;
+        color: #1e293b !important;
+        border: 1px solid #e0a800 !important;
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='%231e293b'%3E%3Cpath fill-rule='evenodd' d='M1.646 4.646a.5.5 0 0 1 .708 0L8 10.293l5.646-5.647a.5.5 0 0 1 .708.708l-6 6a.5.5 0 0 1-.708 0l-6-6a.5.5 0 0 1 0-.708z'/%3E%3C/svg%3E") !important;
+    }
+    .booking-status-select.status-inprogress {
+        background-color: #0d6efd !important;
+        color: #ffffff !important;
+        border: 1px solid #0b5ed7 !important;
+    }
+    .booking-status-select.status-completed {
+        background-color: #198754 !important;
+        color: #ffffff !important;
+        border: 1px solid #157347 !important;
+    }
+    .booking-status-select.status-cancelled {
+        background-color: #dc3545 !important;
+        color: #ffffff !important;
+        border: 1px solid #bb2d3b !important;
+    }
+    .booking-status-select.border-danger {
+        border: 2px solid #dc3545 !important;
+        box-shadow: 0 0 0 2px rgba(220, 53, 69, 0.25);
+    }
+    /* Dropdown option colors */
+    .booking-status-select option[value="1"] {
+        background-color: #ffffff;
+        color: #1e293b;
+        font-weight: 600;
+    }
+    .booking-status-select option.opt-online[value="1"] {
+        background-color: #ffc107;
+        color: #1e293b;
+        font-weight: 600;
+    }
+    .booking-status-select option[value="2"] {
+        background-color: #0d6efd;
+        color: #ffffff;
+        font-weight: 600;
+    }
+    .booking-status-select option[value="3"] {
+        background-color: #198754;
+        color: #ffffff;
+        font-weight: 600;
+    }
+    .booking-status-select option[value="4"] {
+        background-color: #dc3545;
+        color: #ffffff;
+        font-weight: 600;
+    }
 </style>
 
 <div class="main-panel">
@@ -446,20 +526,30 @@
 
                                         <td style="width: 10%;">
                                             @php
-                                                $statuses = \App\ServiceBooking::rowStatuses(!empty($book['is_online_booking']));
+                                                $isOnlineBooking = !empty($book['is_online_booking']);
+                                                $statuses = \App\ServiceBooking::rowStatuses($isOnlineBooking);
 
-                                                $currentStatus = $book['service_status'];
+                                                $currentStatus = (int) $book['service_status'];
                                                 $isFinal       = in_array($currentStatus, [3, 4]);   // Completed or Cancel
                                                 $isAdmin       = auth()->user()->hasRole('admin'); // <-- change to your role name
+
+                                                $statusColorClass = match ($currentStatus) {
+                                                    2 => 'status-inprogress',
+                                                    3 => 'status-completed',
+                                                    4 => 'status-cancelled',
+                                                    default => $isOnlineBooking ? 'status-online' : 'status-booked',
+                                                };
+                                                $overdueClass = !empty($book['is_overdue']) ? 'border-danger font-weight-bold' : '';
                                             @endphp
 
                                             <div class="form-group mb-1">
 
-                                                {{-- 1. ADMIN → always see the dropdown  --}}
-                                                @if($isAdmin)
-                                                    <select class="form-control form-control-sm {{ !empty($book['is_overdue']) ? 'border-danger text-danger font-weight-bold' : '' }}"
+                                                {{-- 1. ADMIN / EDITABLE → show styled status dropdown  --}}
+                                                @if($isAdmin || !$isFinal)
+                                                    <select class="form-control form-control-sm booking-status-select {{ $statusColorClass }} {{ $overdueClass }}"
                                                             id="change"
                                                             data-booking_id="{{ $book['id'] }}"
+                                                            data-is_online="{{ $isOnlineBooking ? '1' : '0' }}"
                                                             data-total="{{ $book['total_with_vat'] ?? $book['total_price'] }}"
                                                             data-paid="{{ $book['amount_paid'] ?? 0 }}"
                                                             data-pending="{{ $book['amount_pending'] ?? 0 }}"
@@ -468,36 +558,19 @@
                                                             data-customer="{{ $book['customer_name'] }}"
                                                             onchange="changeLevel(this);">
                                                         @foreach($statuses as $key => $label)
-                                                            <option value="{{ $key }}" {{ $key == $currentStatus ? 'selected' : '' }}>
+                                                            <option value="{{ $key }}"
+                                                                    class="{{ ((int)$key === 1 && $isOnlineBooking) ? 'opt-online' : '' }}"
+                                                                    {{ $key == $currentStatus ? 'selected' : '' }}>
                                                                 {{ $label }}
                                                             </option>
                                                         @endforeach
                                                     </select>
 
                                                 {{-- 2. NON-ADMIN → final status → show badge only  --}}
-                                                @elseif($isFinal)
+                                                @else
                                                     <button type="button" class="btn btn-{{ $currentStatus == 3 ? 'success' : 'danger' }} p-2">
                                                         {{ $statuses[$currentStatus] }}
                                                     </button>
-
-                                                {{-- 3. NON-ADMIN → editable status → show dropdown  --}}
-                                                @else
-                                                    <select class="form-control form-control-sm {{ !empty($book['is_overdue']) ? 'border-danger text-danger font-weight-bold' : '' }}"
-                                                            id="change"
-                                                            data-booking_id="{{ $book['id'] }}"
-                                                            data-total="{{ $book['total_with_vat'] ?? $book['total_price'] }}"
-                                                            data-paid="{{ $book['amount_paid'] ?? 0 }}"
-                                                            data-pending="{{ $book['amount_pending'] ?? 0 }}"
-                                                            data-payment_status="{{ $book['payment_status'] ?? 'unpaid' }}"
-                                                            data-invoice="{{ $book['invoice'] }}"
-                                                            data-customer="{{ $book['customer_name'] }}"
-                                                            onchange="changeLevel(this);">
-                                                        @foreach($statuses as $key => $label)
-                                                            <option value="{{ $key }}" {{ $key == $currentStatus ? 'selected' : '' }}>
-                                                                {{ $label }}
-                                                            </option>
-                                                        @endforeach
-                                                    </select>
                                                 @endif
 
                                             </div>
@@ -920,6 +993,22 @@ $(document).ready(function () {
     }
     let originalStatus = {};
 
+    function applyStatusSelectColor($select, statusVal) {
+        const val = parseInt(statusVal !== undefined ? statusVal : $select.val(), 10);
+        const isOnline = String($select.data('is_online')) === '1';
+        $select.removeClass('status-booked status-online status-inprogress status-completed status-cancelled');
+
+        if (val === 2) {
+            $select.addClass('status-inprogress');
+        } else if (val === 3) {
+            $select.addClass('status-completed');
+        } else if (val === 4) {
+            $select.addClass('status-cancelled');
+        } else {
+            $select.addClass(isOnline ? 'status-online' : 'status-booked');
+        }
+    }
+
     // 1. Capture original value on focus
     $(document).on('focus', 'select#change', function () {
         const $select = $(this);
@@ -932,6 +1021,7 @@ $(document).ready(function () {
         const $select = $(level);
         const bookingId = $select.data('booking_id');
         const newStatus = $select.val();
+        applyStatusSelectColor($select, newStatus);
 
         if (newStatus == 3) {
             const pending = parseFloat($select.data('pending')) || 0;
@@ -995,6 +1085,7 @@ $(document).ready(function () {
                 });
 
                 $select.val(status);
+                applyStatusSelectColor($select, status);
                 delete originalStatus[bookingId];
 
                 // If status changed away from In-Progress (2), clear overdue styles and alerts
@@ -1010,6 +1101,7 @@ $(document).ready(function () {
             error: function (xhr) {
                 const orig = originalStatus[bookingId] || 1;
                 $select.val(orig);
+                applyStatusSelectColor($select, orig);
 
                 iziToast.error({
                     title: 'Failed',
@@ -1411,6 +1503,7 @@ $(document).ready(function () {
 
             if (orig !== undefined) {
                 $select.val(orig); // Revert UI
+                applyStatusSelectColor($select, orig);
                 delete originalStatus[bookingId];
             }
 
