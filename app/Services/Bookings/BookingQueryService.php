@@ -174,6 +174,23 @@ class BookingQueryService
             $isOverdue = false;
             $overdueText = '';
             $overdueMinutes = 0;
+            $startedAtDisplay = null;
+            $startedAtFull = null;
+            $expectedEndDisplay = null;
+            $remainingText = '';
+
+            // Always expose recorded start time when present (e.g. In-Progress or Completed)
+            if (!empty($value->in_progress_at)) {
+                try {
+                    $recordedStart = Carbon::parse($value->in_progress_at);
+                    $startedAtDisplay = $recordedStart->format('h:i A');
+                    $startedAtFull = $recordedStart->format('M d, Y h:i A');
+                } catch (\Exception $e) {
+                    $recordedStart = null;
+                }
+            } else {
+                $recordedStart = null;
+            }
 
             if ((int)$value->service_status === 2) {
                 try {
@@ -187,39 +204,22 @@ class BookingQueryService
                         $serviceTime = $sumTime > 0 ? $sumTime : 30;
                     }
 
-                    $startDateTime = null;
-                    if (!empty($value->due_date) && !empty($value->due_time)) {
-                        $startDateTime = Carbon::parse($value->due_date . ' ' . $value->due_time);
-                    } elseif (!empty($value->due_date)) {
-                        $startDateTime = Carbon::parse($value->due_date);
-                    }
+                    // Track actual start from in_progress_at column (fallback to updated_at for legacy rows)
+                    $startedAt = $recordedStart ?? ($value->updated_at ? Carbon::parse($value->updated_at) : now());
+                    $startedAtDisplay = $startedAt->format('h:i A');
+                    $startedAtFull = $startedAt->format('M d, Y h:i A');
 
-                    $baseStart = $startDateTime ?? ($value->updated_at ? Carbon::parse($value->updated_at) : now());
-                    $expectedEnd = (clone $baseStart)->addMinutes($serviceTime);
+                    $expectedEnd = (clone $startedAt)->addMinutes($serviceTime);
+                    $expectedEndDisplay = $expectedEnd->format('h:i A');
 
-                    if ($value->updated_at) {
-                        $updatedAt = Carbon::parse($value->updated_at);
-                        if ($updatedAt->gt($baseStart)) {
-                            $altEnd = (clone $updatedAt)->addMinutes($serviceTime);
-                            if ($altEnd->gt($expectedEnd)) {
-                                $expectedEnd = $altEnd;
-                            }
-                        }
-                    }
-
-                    if (now()->gt($expectedEnd)) {
+                    $now = now();
+                    if ($now->gt($expectedEnd)) {
                         $isOverdue = true;
-                        $overdueMinutes = (int) abs(now()->diffInMinutes($expectedEnd));
-                        if ($overdueMinutes >= 1440) {
-                            $days = floor($overdueMinutes / 1440);
-                            $overdueText = $days . 'd+';
-                        } elseif ($overdueMinutes >= 60) {
-                            $hours = floor($overdueMinutes / 60);
-                            $mins = $overdueMinutes % 60;
-                            $overdueText = $hours . 'h ' . ($mins > 0 ? $mins . 'm' : '');
-                        } else {
-                            $overdueText = ($overdueMinutes > 0 ? $overdueMinutes : 1) . 'm';
-                        }
+                        $overdueMinutes = max(1, (int) $expectedEnd->diffInMinutes($now));
+                        $overdueText = $this->formatDurationText($overdueMinutes);
+                    } else {
+                        $remainingMinutes = max(0, (int) $now->diffInMinutes($expectedEnd));
+                        $remainingText = $remainingMinutes > 0 ? $this->formatDurationText($remainingMinutes) : '<1m';
                     }
                 } catch (\Exception $e) {
                     // Ignore parse errors
@@ -232,40 +232,62 @@ class BookingQueryService
             $paymentStatus = $value->payment_status ?? ($amountPending <= 0 ? 'paid' : ($amountPaid > 0 ? 'partial' : 'unpaid'));
 
             $dataArray[$key] = [
-                'id'               => $value->id,
-                'status'           => $value->status,
-                'invoice'          => $value->invoice,
-                'customer_name'    => optional($value->customer)->first_name . ' ' . optional($value->customer)->last_name,
-                'primary_phone'    => optional($value->customer)->primary_phone,
-                'customer_address' => optional($value->customer)->address,
-                'customer_zip'     => optional($value->customer)->zip,
-                'user_name'        => optional($value->user)->name,
-                'price_type'       => $value->price_type,
-                'total_price'      => $value->total_price,
-                'vat'              => $value->vat ?? 0,
-                'total_with_vat'   => $totalWithVat,
-                'amount_paid'      => $amountPaid,
-                'amount_pending'   => $amountPending,
-                'payment_status'   => $paymentStatus,
-                'payment_method'   => $value->payment_instrument,
-                'payments_count'   => (int) ($value->payments_count ?? ($value->relationLoaded('payments') ? $value->payments->count() : 0)),
-                'due_date'         => $value->due_date,
-                'due_time'         => $value->due_time,
-                'service_time'     => $value->service_time,
-                'service_status'   => $value->service_status,
-                'is_online_booking'=> (bool) ($value->is_online_booking ?? false),
-                'is_home_service'  => (int) ($value->is_home_service ?? 0),
-                'booking_address'  => $value->booking_address,
-                'services'         => $servicesWithColor,
-                'payment_days'     => $value->payment_days,
-                'is_overdue'       => $isOverdue,
-                'overdue_text'     => $overdueText,
-                'overdue_minutes'  => $overdueMinutes,
-                'updated_at'       => $value->updated_at,
+                'id'                   => $value->id,
+                'status'               => $value->status,
+                'invoice'              => $value->invoice,
+                'customer_name'        => optional($value->customer)->first_name . ' ' . optional($value->customer)->last_name,
+                'primary_phone'        => optional($value->customer)->primary_phone,
+                'customer_address'     => optional($value->customer)->address,
+                'customer_zip'         => optional($value->customer)->zip,
+                'user_name'            => optional($value->user)->name,
+                'price_type'           => $value->price_type,
+                'total_price'          => $value->total_price,
+                'vat'                  => $value->vat ?? 0,
+                'total_with_vat'       => $totalWithVat,
+                'amount_paid'          => $amountPaid,
+                'amount_pending'       => $amountPending,
+                'payment_status'       => $paymentStatus,
+                'payment_method'       => $value->payment_instrument,
+                'payments_count'       => (int) ($value->payments_count ?? ($value->relationLoaded('payments') ? $value->payments->count() : 0)),
+                'due_date'             => $value->due_date,
+                'due_time'             => $value->due_time,
+                'service_time'         => $value->service_time,
+                'service_status'       => $value->service_status,
+                'in_progress_at'       => $value->in_progress_at,
+                'started_at_display'   => $startedAtDisplay,
+                'started_at_full'      => $startedAtFull,
+                'expected_end_display' => $expectedEndDisplay,
+                'remaining_text'       => $remainingText,
+                'is_online_booking'    => (bool) ($value->is_online_booking ?? false),
+                'is_home_service'      => (int) ($value->is_home_service ?? 0),
+                'booking_address'      => $value->booking_address,
+                'services'             => $servicesWithColor,
+                'payment_days'         => $value->payment_days,
+                'is_overdue'           => $isOverdue,
+                'overdue_text'         => $overdueText,
+                'overdue_minutes'      => $overdueMinutes,
+                'updated_at'           => $value->updated_at,
             ];
         }
 
         return $dataArray;
+    }
+
+    protected function formatDurationText(int $minutes): string
+    {
+        if ($minutes >= 1440) {
+            $days = (int) floor($minutes / 1440);
+            $hours = (int) floor(($minutes % 1440) / 60);
+            return $hours > 0 ? "{$days}d {$hours}h" : "{$days}d";
+        }
+
+        if ($minutes >= 60) {
+            $hours = (int) floor($minutes / 60);
+            $mins = $minutes % 60;
+            return $mins > 0 ? "{$hours}h {$mins}m" : "{$hours}h";
+        }
+
+        return ($minutes > 0 ? $minutes : 1) . 'm';
     }
 }
 

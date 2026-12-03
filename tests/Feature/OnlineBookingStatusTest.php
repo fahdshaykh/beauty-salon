@@ -604,4 +604,69 @@ class OnlineBookingStatusTest extends TestCase
         $this->assertFalse($setting->fresh()->is_enabled);
         $this->assertFalse($setting->fresh()->is_pay_later_enabled);
     }
+
+    public function test_in_progress_status_tracks_started_at_and_delay_in_separate_column()
+    {
+        [$company, $user, $service] = $this->createTenantWithService();
+
+        $customer = Customer::create([
+            'company_id'    => $company->id,
+            'first_name'    => 'Progress',
+            'last_name'     => 'Tracker',
+            'primary_phone' => '5553331111',
+            'is_active'     => 1,
+            'is_deleted'    => 0,
+        ]);
+
+        // 1. Booking starts Booked (1)
+        $booking = ServiceBooking::create([
+            'company_id'     => $company->id,
+            'customer_id'    => $customer->id,
+            'user_id'        => $user->id,
+            'invoice'        => 4001,
+            'due_date'       => now()->format('Y-m-d'),
+            'due_time'       => '09:00:00', // Scheduled earlier, should NOT determine In-Progress start!
+            'service_time'   => 30,
+            'total_price'    => 65,
+            'service_status' => ServiceBooking::STATUS_BOOKED,
+        ]);
+
+        // Transition to In-Progress (2) records in_progress_at
+        $toInProgress = $this->actingAs($user)->postJson(route('service-bookings.booking_status'), [
+            'id'             => $booking->id,
+            'service_status' => ServiceBooking::STATUS_IN_PROGRESS,
+        ]);
+        $toInProgress->assertStatus(200);
+        $this->assertNotEmpty($toInProgress->json('started_at_display'));
+
+        $booking->refresh();
+        $this->assertNotNull($booking->in_progress_at);
+
+        // Even though scheduled due_time was 09:00 AM, booking just entered In-Progress now -> NOT overdue!
+        $indexFresh = $this->actingAs($user)->get(route('service-bookings.index'));
+        $indexFresh->assertStatus(200);
+        $indexFresh->assertSee('Progress / Delay');
+        $indexFresh->assertSee('Started: ' . $booking->in_progress_at->format('h:i A'));
+        $indexFresh->assertDontSee('Delayed +');
+        $indexFresh->assertDontSee('in-service-badge');
+
+        // 2. Simulate started 50 mins ago on a 30-min service -> Delayed +20m even if updated_at is now()
+        $booking->update([
+            'in_progress_at' => now()->subMinutes(50),
+            'updated_at'     => now(),
+        ]);
+
+        $indexDelayed = $this->actingAs($user)->get(route('service-bookings.index'));
+        $indexDelayed->assertStatus(200);
+        $indexDelayed->assertSee('Delayed +20m');
+        $indexDelayed->assertDontSee('in-service-badge');
+
+        // 3. Moving back to Booked (1) clears in_progress_at
+        $this->actingAs($user)->postJson(route('service-bookings.booking_status'), [
+            'id'             => $booking->id,
+            'service_status' => ServiceBooking::STATUS_BOOKED,
+        ])->assertStatus(200);
+
+        $this->assertNull($booking->fresh()->in_progress_at);
+    }
 }

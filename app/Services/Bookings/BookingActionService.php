@@ -267,6 +267,7 @@ class BookingActionService
                 ->firstOrFail();
 
             $booking->service_status = 4; // Cancelled
+            $booking->in_progress_at = null;
             $booking->save();
 
             BookingMessage::create([

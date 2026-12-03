@@ -446,6 +446,8 @@
 
                                         <th>Status</th>
 
+                                        <th>Progress / Delay</th>
+
                                         <th class="text-center" style="width: 80px;">Actions</th>
 
                                     </tr>
@@ -575,22 +577,6 @@
 
                                             </div>
 
-                                            @if(!empty($book['is_overdue']))
-                                                <div class="badge-overdue-container mt-1">
-                                                    <span class="badge-overdue-alert" title="Service duration of {{ $book['service_time'] ?? 30 }}m exceeded by {{ $book['overdue_text'] }}">
-                                                        <span class="pulse-ring"></span>
-                                                        <i class="fas fa-exclamation-triangle mr-1"></i>
-                                                        <span>Overdue +{{ $book['overdue_text'] }}</span>
-                                                    </span>
-                                                </div>
-                                            @elseif((int)$book['service_status'] === 2)
-                                                <div class="mt-1 in-service-badge">
-                                                    <span class="badge text-primary border border-info" style="font-size: 11px; padding: 2px 7px; border-radius: 12px; background: rgba(0, 123, 255, 0.08);">
-                                                        <i class="fas fa-spinner fa-spin mr-1"></i> In Service
-                                                    </span>
-                                                </div>
-                                            @endif
-
                                             <div class="mt-1 service-mode-badge">
                                                 @if(!empty($book['is_home_service']))
                                                     <span class="badge text-warning border border-warning"
@@ -606,6 +592,36 @@
                                                     </span>
                                                 @endif
                                             </div>
+                                        </td>
+
+                                        <td class="progress-delay-cell" style="min-width: 125px;">
+                                            @if((int)$book['service_status'] === 2 && !empty($book['started_at_display']))
+                                                <div class="small font-weight-bold text-dark" title="Started at {{ $book['started_at_full'] ?? $book['started_at_display'] }}">
+                                                    <i class="far fa-play-circle text-primary mr-1"></i>Started: {{ $book['started_at_display'] }}
+                                                </div>
+                                                @if(!empty($book['is_overdue']))
+                                                    <div class="badge-overdue-container mt-1">
+                                                        <span class="badge-overdue-alert" title="Expected finish: {{ $book['expected_end_display'] ?? '' }} ({{ $book['service_time'] ?? 30 }}m allocated)">
+                                                            <span class="pulse-ring"></span>
+                                                            <i class="fas fa-exclamation-triangle mr-1"></i>
+                                                            <span>Delayed +{{ $book['overdue_text'] }}</span>
+                                                        </span>
+                                                    </div>
+                                                @else
+                                                    <div class="small text-success mt-1" title="Expected finish: {{ $book['expected_end_display'] ?? '' }}">
+                                                        <i class="far fa-clock mr-1"></i>Due {{ $book['expected_end_display'] ?? '' }}
+                                                        @if(!empty($book['remaining_text']))
+                                                            <span class="text-muted">({{ $book['remaining_text'] }} left)</span>
+                                                        @endif
+                                                    </div>
+                                                @endif
+                                            @elseif((int)$book['service_status'] === 3 && !empty($book['started_at_display']))
+                                                <small class="text-muted" title="Started at {{ $book['started_at_full'] ?? $book['started_at_display'] }}">
+                                                    <i class="far fa-check-circle text-success mr-1"></i>Started: {{ $book['started_at_display'] }}
+                                                </small>
+                                            @else
+                                                <span class="text-muted small">—</span>
+                                            @endif
                                         </td>
                                         
 
@@ -1088,12 +1104,30 @@ $(document).ready(function () {
                 applyStatusSelectColor($select, status);
                 delete originalStatus[bookingId];
 
-                // If status changed away from In-Progress (2), clear overdue styles and alerts
+                // Update Progress / Delay cell live based on new status
                 const $row = $select.closest('tr');
-                if (status != 2) {
+                const $progressCell = $row.find('.progress-delay-cell');
+                if (parseInt(status, 10) === 2) {
+                    if (response.started_at_display) {
+                        $progressCell.html(`
+                            <div class="small font-weight-bold text-dark">
+                                <i class="far fa-play-circle text-primary mr-1"></i>Started: ${response.started_at_display}
+                            </div>
+                            <div class="small text-success mt-1">
+                                <i class="far fa-clock mr-1"></i>Due ${response.expected_end_display || ''}
+                                <span class="text-muted">(${response.service_time || 30}m)</span>
+                            </div>
+                        `);
+                    }
+                } else {
                     $row.removeClass('booking-row-overdue');
                     $select.removeClass('border-danger text-danger font-weight-bold');
-                    $row.find('.badge-overdue-container, .in-service-badge').remove();
+                    $row.find('.badge-overdue-container').remove();
+                    if (parseInt(status, 10) === 3 && response.started_at_display) {
+                        $progressCell.html(`<small class="text-muted"><i class="far fa-check-circle text-success mr-1"></i>Started: ${response.started_at_display}</small>`);
+                    } else {
+                        $progressCell.html('<span class="text-muted small">—</span>');
+                    }
                 }
 
                 if (typeof callback === 'function') callback();

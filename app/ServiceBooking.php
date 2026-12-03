@@ -17,6 +17,7 @@ class ServiceBooking extends Model
     protected $casts = [
         'is_online_booking' => 'boolean',
         'is_home_service'   => 'boolean',
+        'in_progress_at'    => 'datetime',
     ];
 
     /**

@@ -672,7 +672,10 @@ class ServiceBookingController extends Controller
             ->first();
 
         if ($booking) {
-            $booking->update(['service_status' => '4']);
+            $booking->update([
+                'service_status' => '4',
+                'in_progress_at' => null,
+            ]);
             $this->notificationService->deleteGoogleCalendarEvent($booking->id, auth()->user()->company_id);
         }
 
@@ -805,6 +808,11 @@ class ServiceBookingController extends Controller
             'service_status' => $status,
             'updated_at'     => now(),
         ];
+
+        $inProgressAt = $this->resolveInProgressTimestamp($booking, (int) $status);
+        if ((int) $status === ServiceBooking::STATUS_IN_PROGRESS || in_array((int) $status, [ServiceBooking::STATUS_BOOKED, ServiceBooking::STATUS_CANCELLED], true)) {
+            $update['in_progress_at'] = $inProgressAt;
+        }
 
         if (!empty($payment_method)) {
             $totalWithVat = (float)($booking->total_price ?? 0) + (float)($booking->vat ?? 0);
@@ -1129,15 +1137,31 @@ class ServiceBookingController extends Controller
     public function change_boking_status(Request $request)
     {
         $id     = $request->id ?? $request->booking_id;
-        $status = $request->service_status ?? $request->status;
+        $status = (int) ($request->service_status ?? $request->status);
+
+        $booking = DB::table('service_bookings')
+            ->where('id', $id)
+            ->where('company_id', auth()->user()->company_id)
+            ->first();
+
+        if (!$booking) {
+            return response()->json(['error' => 'Booking not found'], 404);
+        }
+
+        $updateData = [
+            'service_status' => $status,
+            'updated_at'     => now(),
+        ];
+
+        $inProgressAt = $this->resolveInProgressTimestamp($booking, $status);
+        if ($status === ServiceBooking::STATUS_IN_PROGRESS || in_array($status, [ServiceBooking::STATUS_BOOKED, ServiceBooking::STATUS_CANCELLED], true)) {
+            $updateData['in_progress_at'] = $inProgressAt;
+        }
 
         $affected = DB::table('service_bookings')
             ->where('id', $id)
             ->where('company_id', auth()->user()->company_id)
-            ->update([
-                'service_status' => $status,
-                'updated_at'     => now(),
-            ]);
+            ->update($updateData);
 
         if ($affected !== false) {
             if ((string)$status === '4') {
@@ -1150,10 +1174,41 @@ class ServiceBookingController extends Controller
                 $this->notificationService->sendCompletionEmail($id, auth()->user()->company_id);
             }
 
-            return response()->json(['success' => 'Status changed successfully.']);
+            $startedAt = $inProgressAt ? Carbon::parse($inProgressAt) : null;
+            $serviceTime = (int) ($booking->service_time ?? 30);
+            if ($serviceTime <= 0) {
+                $serviceTime = 30;
+            }
+
+            return response()->json([
+                'success'              => 'Status changed successfully.',
+                'in_progress_at'       => $startedAt ? $startedAt->toIso8601String() : null,
+                'started_at_display'   => $startedAt ? $startedAt->format('h:i A') : null,
+                'expected_end_display' => $startedAt ? $startedAt->copy()->addMinutes($serviceTime)->format('h:i A') : null,
+                'service_time'         => $serviceTime,
+            ]);
         }
 
         return response()->json(['error' => 'There is an error in Update. Please try again!'], 500);
+    }
+
+    /**
+     * Resolve in_progress_at timestamp cleanly across status transitions.
+     */
+    protected function resolveInProgressTimestamp(object $booking, int $newStatus)
+    {
+        if ($newStatus === ServiceBooking::STATUS_IN_PROGRESS) {
+            if ((int) $booking->service_status === ServiceBooking::STATUS_IN_PROGRESS && !empty($booking->in_progress_at)) {
+                return $booking->in_progress_at;
+            }
+            return now();
+        }
+
+        if (in_array($newStatus, [ServiceBooking::STATUS_BOOKED, ServiceBooking::STATUS_CANCELLED], true)) {
+            return null;
+        }
+
+        return $booking->in_progress_at ?? null;
     }
 
     public function check_credits()

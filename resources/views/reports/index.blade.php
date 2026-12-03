@@ -133,13 +133,13 @@
                       </select>
                     </div>
 
-                    {{-- <div class="col-12 col-sm-6 col-md-3 mb-3">
+                    <div class="col-12 col-sm-6 col-md-3 mb-3">
                       <select class="form-control js-example-basic-single w-100" name="booking_source" id="booking_source" style="width: 100%;">
                         <option value="no" {{ old('booking_source', request('booking_source')) == 'no' ? 'selected' : '' }}>All Booking Sources</option>
                         <option value="online" {{ old('booking_source', request('booking_source')) == 'online' ? 'selected' : '' }}>Online Booking Only</option>
                         <option value="manual" {{ old('booking_source', request('booking_source')) == 'manual' ? 'selected' : '' }}>Company / In-House Only</option>
                       </select>
-                    </div> --}}
+                    </div>
 
                     <div class="col-12 col-sm-6 col-md-3 mb-3">
                       <select class="form-control js-example-basic-single w-100" name="payment_instrument" id="payment_instrument" style="width: 100%;">
