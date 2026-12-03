@@ -161,6 +161,30 @@
             box-shadow: 0 6px 18px rgba(0, 48, 135, 0.35);
         }
 
+        .btn-pay-later {
+            background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+            color: #ffffff;
+            font-weight: 700;
+            font-size: 15px;
+            border: none;
+            border-radius: 12px;
+            padding: 14px 20px;
+            width: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            box-shadow: 0 4px 12px rgba(16, 185, 129, 0.25);
+            transition: all 0.2s ease;
+            cursor: pointer;
+        }
+
+        .btn-pay-later:hover {
+            color: #ffffff;
+            transform: translateY(-1px);
+            box-shadow: 0 6px 18px rgba(16, 185, 129, 0.35);
+        }
+
         .security-badge {
             display: flex;
             align-items: center;
@@ -178,8 +202,17 @@
         <div class="provider-badge">
             <i class="fas fa-check-circle text-success"></i> {{ $company->company_name }}
         </div>
-        <h3 class="font-weight-bold mb-1">Confirm With Advance Deposit</h3>
-        <p class="text-muted small mb-0">Booking #{{ $booking->invoice }} is registered. Please complete the advance deposit below to confirm your slot.</p>
+        <h3 class="font-weight-bold mb-1">
+            {{ $paymentSetting->is_pay_later_enabled ? 'Choose Your Payment Option' : 'Confirm With Advance Deposit' }}
+        </h3>
+        <p class="text-muted small mb-0">
+            Booking #{{ $booking->invoice }} is registered.
+            @if($paymentSetting->is_pay_later_enabled)
+                Select an online payment method or choose Pay Later to pay after your service is done.
+            @else
+                Please complete the advance deposit below to confirm your slot.
+            @endif
+        </p>
     </div>
 
     <div class="payment-container">
@@ -336,6 +369,29 @@
                         </div>
                     @endif
 
+                    <!-- Option 3: Pay Later (Pay After Service Done) -->
+                    @if($paymentSetting->is_pay_later_enabled)
+                        <div class="gateway-card">
+                            <div class="d-flex justify-content-between align-items-center mb-3">
+                                <div class="d-flex align-items-center">
+                                    <div class="mr-3" style="width: 44px; height: 44px; border-radius: 10px; background: #10b98115; display: flex; align-items: center; justify-content: center;">
+                                        <i class="fas fa-hand-holding-usd fa-lg" style="color: #059669;"></i>
+                                    </div>
+                                    <div>
+                                        <h6 class="font-weight-bold mb-0">Pay Later</h6>
+                                        <small class="text-muted">Pay after your service is completed</small>
+                                    </div>
+                                </div>
+                                <span class="badge badge-success px-2 py-1 font-weight-bold mt-3">Pay After Service</span>
+                            </div>
+
+                            <button type="button" class="btn-pay-later" id="btnPayLater" onclick="confirmPayLater()">
+                                <i class="fas fa-check-circle"></i> Confirm Booking & Pay Later ({{ $paymentSetting->getCurrencySymbol() }}{{ number_format($booking->total_price, 2) }})
+                            </button>
+                            <div id="pay-later-error-msg" class="alert alert-danger mt-2 mb-0 small d-none"></div>
+                        </div>
+                    @endif
+
                     <div class="security-badge">
                         <i class="fas fa-lock text-success"></i>
                         <span>256-bit Bank-Grade SSL Encryption. Your payment details are fully protected.</span>
@@ -380,6 +436,43 @@
             });
         }
     </script>
+
+    @if($paymentSetting->is_pay_later_enabled)
+    <script>
+        var payLaterLabelHtml = '<i class="fas fa-check-circle"></i> Confirm Booking & Pay Later ({{ $paymentSetting->getCurrencySymbol() }}{{ number_format($booking->total_price, 2) }} due after service)';
+
+        function confirmPayLater() {
+            var btn = $('#btnPayLater');
+            var errBox = $('#pay-later-error-msg');
+            errBox.addClass('d-none').text('');
+            btn.prop('disabled', true).html('<i class="fas fa-spinner fa-spin mr-2"></i> Confirming Booking...');
+
+            $.ajax({
+                url: "{{ route('public_booking.payment.pay_later', ['slug' => $pageSetting->slug, 'invoice' => $booking->invoice]) }}",
+                type: 'POST',
+                headers: {
+                    'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content')
+                },
+                data: {
+                    booking_id: {{ $booking->id }}
+                },
+                success: function(res) {
+                    if (res.success && res.redirect_url) {
+                        window.location.href = res.redirect_url;
+                    } else {
+                        btn.prop('disabled', false).html(payLaterLabelHtml);
+                        errBox.removeClass('d-none').text(res.message || 'Unable to confirm Pay Later booking.');
+                    }
+                },
+                error: function(xhr) {
+                    btn.prop('disabled', false).html(payLaterLabelHtml);
+                    var err = xhr.responseJSON && xhr.responseJSON.message ? xhr.responseJSON.message : 'Unable to confirm booking.';
+                    errBox.removeClass('d-none').text(err);
+                }
+            });
+        }
+    </script>
+    @endif
 
     <!-- PayPal SDK Integration -->
     @if($paymentSetting->is_paypal_enabled && !empty($paymentSetting->paypal_client_id) && $paymentSetting->isPaypalCurrencySupported())

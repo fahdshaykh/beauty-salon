@@ -426,6 +426,10 @@
                                                 <span class="badge badge-light border text-dark mt-1" style="font-size: 10px; padding: 2px 5px;" title="Paid via {{ ucfirst($pMethod) }}">
                                                     <i class="fas fa-credit-card mr-1 text-primary"></i>{{ ucfirst($pMethod) }}
                                                 </span>
+                                            @elseif($pMethod === 'pay_later')
+                                                <span class="badge badge-light border text-dark mt-1" style="font-size: 10px; padding: 2px 5px;" title="Customer selected Pay Later (after service done)">
+                                                    <i class="fas fa-clock mr-1 text-warning"></i>Pay Later
+                                                </span>
                                             @endif
                                         </td>
 

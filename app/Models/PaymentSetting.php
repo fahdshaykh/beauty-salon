@@ -26,12 +26,14 @@ class PaymentSetting extends Model
         'paypal_client_id',
         'paypal_client_secret',
         'paypal_app_id',
+        'is_pay_later_enabled',
     ];
 
     protected $casts = [
         'is_enabled'            => 'boolean',
         'is_stripe_enabled'     => 'boolean',
         'is_paypal_enabled'     => 'boolean',
+        'is_pay_later_enabled'  => 'boolean',
         'advance_payment_value' => 'float',
     ];
 
@@ -55,14 +57,15 @@ class PaymentSetting extends Model
     }
 
     /**
-     * Check if at least one online payment gateway is enabled and configured.
+     * Check if at least one online payment gateway or Pay Later option is enabled.
      */
     public function isAnyGatewayEnabled(): bool
     {
-        $hasStripe = $this->is_stripe_enabled && !empty($this->stripe_secret_key);
-        $hasPaypal = $this->is_paypal_enabled && !empty($this->paypal_client_id) && !empty($this->paypal_client_secret);
+        $hasStripe   = $this->is_stripe_enabled && !empty($this->stripe_secret_key);
+        $hasPaypal   = $this->is_paypal_enabled && !empty($this->paypal_client_id) && !empty($this->paypal_client_secret);
+        $hasPayLater = (bool) $this->is_pay_later_enabled;
 
-        return $hasStripe || $hasPaypal;
+        return $hasStripe || $hasPaypal || $hasPayLater;
     }
 
     /**

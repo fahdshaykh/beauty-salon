@@ -36,9 +36,10 @@ class PublicBookingPaymentController extends Controller
             ['customer', 'user', 'services', 'payments']
         );
 
-        // If booking is already paid or deposit fulfilled, redirect to confirmed page
-        if ($booking->payment_status === 'paid' || 
-           ($booking->advance_amount > 0 && $booking->amount_paid >= $booking->advance_amount)) {
+        // If booking is already paid, confirmed with Pay Later, or deposit fulfilled, redirect to confirmed page
+        if ($booking->payment_status === 'paid' ||
+            $booking->payment_instrument === 'pay_later' ||
+            ($booking->advance_amount > 0 && $booking->amount_paid >= $booking->advance_amount)) {
             return redirect()->route('public_booking.confirmed', [
                 'slug'       => $slug,
                 'invoice'    => $invoice,
@@ -48,9 +49,13 @@ class PublicBookingPaymentController extends Controller
 
         $paymentSetting = PaymentSetting::where('company_id', $company->id)->first();
 
-        // If no payment settings or no gateways enabled, redirect to confirmed page
-        if (!$paymentSetting || !$paymentSetting->isAnyGatewayEnabled()) {
-            return redirect()->route('public_booking.confirmed', ['slug' => $slug, 'invoice' => $invoice]);
+        // If no payment settings, disabled, or no gateways enabled, redirect to confirmed page
+        if (!$paymentSetting || !$paymentSetting->is_enabled || !$paymentSetting->isAnyGatewayEnabled()) {
+            return redirect()->route('public_booking.confirmed', [
+                'slug'       => $slug,
+                'invoice'    => $invoice,
+                'booking_id' => $booking->id,
+            ]);
         }
 
         // Ensure advance amount is calculated
@@ -525,6 +530,76 @@ class PublicBookingPaymentController extends Controller
         $this->automationService->trigger('booking_confirmed', $booking);
 
         return $booking;
+    }
+
+    /**
+     * Confirm public booking with "Pay Later" (customer pays after service completion).
+     */
+    public function payLater(Request $request, string $slug, string $invoice)
+    {
+        $pageSetting    = BookingPageSetting::where('slug', $slug)->firstOrFail();
+        $company        = Company::findOrFail($pageSetting->company_id);
+        $booking        = $this->resolveBooking($company->id, $invoice, $this->extractBookingId($request));
+        $paymentSetting = PaymentSetting::where('company_id', $company->id)->first();
+
+        if (!$paymentSetting || !$paymentSetting->is_enabled || !$paymentSetting->is_pay_later_enabled) {
+            if ($request->expectsJson() || $request->ajax()) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Pay Later is not currently enabled for this provider.',
+                ], 422);
+            }
+
+            return redirect()->route('public_booking.payment', [
+                'slug'       => $slug,
+                'invoice'    => $invoice,
+                'booking_id' => $booking->id,
+            ])->with('error', 'Pay Later is not currently enabled for this provider.');
+        }
+
+        $redirectUrl = route('public_booking.confirmed', [
+            'slug'       => $slug,
+            'invoice'    => $invoice,
+            'booking_id' => $booking->id,
+            'pay_later'  => 1,
+        ]);
+
+        // Avoid double-triggering confirmation automation if already confirmed via Pay Later or already paid
+        if ($booking->payment_status === 'paid' ||
+            $booking->payment_instrument === 'pay_later' ||
+            ($booking->advance_amount > 0 && $booking->amount_paid >= $booking->advance_amount)) {
+            if ($request->expectsJson() || $request->ajax()) {
+                return response()->json(['success' => true, 'redirect_url' => $redirectUrl]);
+            }
+            return redirect($redirectUrl);
+        }
+
+        $totalWithVat = (float) $booking->total_price + (float) ($booking->vat ?? 0);
+        $remaining    = max(0.0, $totalWithVat - (float) $booking->amount_paid);
+
+        $booking->update([
+            'advance_amount'     => 0.00,
+            'amount_pending'     => $remaining,
+            'payment_status'     => ((float) $booking->amount_paid > 0 && $remaining > 0) ? 'partial' : ($remaining <= 0 ? 'paid' : 'unpaid'),
+            'payment_instrument' => 'pay_later',
+            'payment_details'    => json_encode([
+                'gateway'     => 'pay_later',
+                'label'       => 'Pay After Service Done',
+                'selected_at' => now()->toIso8601String(),
+            ]),
+        ]);
+
+        $this->automationService->trigger('booking_confirmed', $booking);
+
+        if ($request->expectsJson() || $request->ajax()) {
+            return response()->json([
+                'success'      => true,
+                'redirect_url' => $redirectUrl,
+            ]);
+        }
+
+        return redirect($redirectUrl)
+            ->with('payment_success', 'Booking confirmed! You can pay after your service is completed.');
     }
 
     /**

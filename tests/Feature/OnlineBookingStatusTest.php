@@ -504,4 +504,78 @@ class OnlineBookingStatusTest extends TestCase
         $this->assertSame('paid', $targetBooking->payment_status);
         $this->assertSame('stripe', $targetBooking->payment_instrument);
     }
+
+    public function test_pay_later_setting_and_public_checkout_selection()
+    {
+        [$company, $user, $service, $page] = $this->createTenantWithService();
+
+        // 1. Settings page shows Pay Later switch and update persists is_pay_later_enabled
+        $settingsPage = $this->actingAs($user)->get(route('booking_payment_settings.index'));
+        $settingsPage->assertStatus(200);
+        $settingsPage->assertSee('Pay Later (Pay After Service Done)');
+
+        $updateRes = $this->actingAs($user)->postJson(route('booking_payment_settings.update'), [
+            'is_enabled'            => '1',
+            'advance_payment_type'  => 'percentage',
+            'advance_payment_value' => 20,
+            'currency'              => 'USD',
+            'stripe_mode'           => 'sandbox',
+            'paypal_mode'           => 'sandbox',
+            'is_pay_later_enabled'  => '1',
+        ]);
+        $updateRes->assertStatus(200);
+
+        $setting = PaymentSetting::where('company_id', $company->id)->firstOrFail();
+        $this->assertTrue($setting->is_pay_later_enabled);
+        $this->assertTrue($setting->isAnyGatewayEnabled());
+
+        // 2. Public booking redirects to payment page where Pay Later option is visible
+        $submitRes = $this->postJson(route('public_booking.submit', $page->slug), [
+            'first_name'     => 'Later',
+            'last_name'      => 'Guest',
+            'customer_phone' => '5558889999',
+            'customer_email' => 'later@example.com',
+            'due_date'       => now()->addDays(2)->format('Y-m-d'),
+            'due_time'       => '14:00',
+            'service_ids'    => [$service->id],
+            'user_id'        => $user->id,
+        ]);
+        $submitRes->assertStatus(200)->assertJson(['success' => true, 'requires_payment' => true]);
+
+        $bookingId = $submitRes->json('booking.id');
+        $invoice   = $submitRes->json('invoice');
+
+        $paymentPage = $this->get(route('public_booking.payment', [
+            'slug'       => $page->slug,
+            'invoice'    => $invoice,
+            'booking_id' => $bookingId,
+        ]));
+        $paymentPage->assertStatus(200);
+        $paymentPage->assertSee('Pay Later');
+        $paymentPage->assertSee('Confirm Booking & Pay Later', false);
+
+        // 3. Selecting Pay Later confirms booking and stores pay_later instrument on service_bookings
+        $payLaterRes = $this->postJson(route('public_booking.payment.pay_later', [
+            'slug'    => $page->slug,
+            'invoice' => $invoice,
+        ]), [
+            'booking_id' => $bookingId,
+        ]);
+        $payLaterRes->assertStatus(200)->assertJson(['success' => true]);
+
+        $booking = ServiceBooking::findOrFail($bookingId);
+        $this->assertSame('pay_later', $booking->payment_instrument);
+        $this->assertSame('unpaid', $booking->payment_status);
+        $this->assertEquals(0.0, (float) $booking->amount_paid);
+        $this->assertEquals(65.0, (float) $booking->amount_pending);
+
+        // 4. Confirmation page & Service Bookings table display Pay Later
+        $confirmPage = $this->get($payLaterRes->json('redirect_url'));
+        $confirmPage->assertStatus(200);
+        $confirmPage->assertSee('Pay Later');
+
+        $bookingsIndex = $this->actingAs($user)->get(route('service-bookings.index'));
+        $bookingsIndex->assertStatus(200);
+        $bookingsIndex->assertSee('Pay Later');
+    }
 }

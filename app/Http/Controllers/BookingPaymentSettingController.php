@@ -30,6 +30,7 @@ class BookingPaymentSettingController extends Controller
                 'stripe_mode'           => 'sandbox',
                 'is_paypal_enabled'     => false,
                 'paypal_mode'           => 'sandbox',
+                'is_pay_later_enabled'  => false,
             ]
         );
 
@@ -57,16 +58,17 @@ class BookingPaymentSettingController extends Controller
             'paypal_app_id'          => 'nullable|string|max:255',
         ]);
 
-        $validated['is_enabled']        = $request->has('is_enabled') ? 1 : 0;
-        $validated['is_stripe_enabled'] = $request->has('is_stripe_enabled') ? 1 : 0;
-        $validated['is_paypal_enabled'] = $request->has('is_paypal_enabled') ? 1 : 0;
+        $validated['is_enabled']           = $request->has('is_enabled') ? 1 : 0;
+        $validated['is_stripe_enabled']    = $request->has('is_stripe_enabled') ? 1 : 0;
+        $validated['is_paypal_enabled']    = $request->has('is_paypal_enabled') ? 1 : 0;
+        $validated['is_pay_later_enabled'] = $request->has('is_pay_later_enabled') ? 1 : 0;
 
         PaymentSetting::updateOrCreate(
             ['company_id' => $companyId],
             $validated
         );
 
-        if ($request->ajax()) {
+        if ($request->ajax() || $request->expectsJson()) {
             return response()->json(['success' => 'Payment gateway settings updated successfully.']);
         }
 

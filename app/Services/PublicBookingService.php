@@ -285,7 +285,7 @@ class PublicBookingService
 
         if ($paymentSetting && $paymentSetting->is_enabled && $paymentSetting->isAnyGatewayEnabled()) {
             $advanceAmount = $paymentSetting->calculateAdvanceAmount((float)$booking->total_price);
-            if ($advanceAmount > 0) {
+            if ($advanceAmount > 0 || ($paymentSetting->is_pay_later_enabled && (float)$booking->total_price > 0)) {
                 $requiresAdvance = true;
                 $booking->update([
                     'advance_amount' => $advanceAmount,

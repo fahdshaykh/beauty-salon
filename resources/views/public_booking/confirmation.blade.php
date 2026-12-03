@@ -116,6 +116,10 @@
             <div class="alert alert-success border-0 shadow-sm py-2 px-3 mb-3 small" style="border-radius: 10px;">
                 <i class="fas fa-check-circle mr-1"></i> {{ session('payment_success') ?: 'Advance deposit payment received successfully!' }}
             </div>
+        @elseif(request()->has('pay_later') || $booking->payment_instrument === 'pay_later')
+            <div class="alert alert-info border-0 shadow-sm py-2 px-3 mb-3 small" style="border-radius: 10px;">
+                <i class="fas fa-hand-holding-usd mr-1"></i> Booking confirmed with <strong>Pay Later</strong>! You can complete your payment after the service is done.
+            </div>
         @endif
 
         <!-- Booking Details Box -->
@@ -170,6 +174,13 @@
                 <span class="detail-value text-muted">${{ number_format($booking->amount_pending, 2) }}</span>
             </div>
             @endif
+            @elseif($booking->payment_instrument === 'pay_later')
+            <div class="detail-row">
+                <span class="detail-label">Payment Method</span>
+                <span class="detail-value">
+                    <span class="badge badge-info"><i class="fas fa-hand-holding-usd mr-1"></i> Pay Later (After Service Done)</span>
+                </span>
+            </div>
             @endif
         </div>
 
