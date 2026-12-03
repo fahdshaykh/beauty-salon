@@ -926,16 +926,36 @@ class ServiceBookingController extends Controller
         $newPaid = (float)$booking->amount_paid + $payAmount;
         $newPending = max(0.0, $amountPending - $payAmount);
         $paymentStatus = ($newPending <= 0.0) ? 'paid' : 'partial';
+        $normalizedMethod = strtolower(trim($request->payment_method));
+
+        $instrumentNumber = null;
+        if ($normalizedMethod === 'cheque') {
+            $instrumentNumber = is_array($paymentDetails) ? ($paymentDetails['cheque_number'] ?? $request->input('cheque_number')) : $request->input('cheque_number');
+        } elseif (!empty($paymentDetails) && is_array($paymentDetails)) {
+            $firstVal = reset($paymentDetails);
+            if (!empty($firstVal) && is_string($firstVal)) {
+                $instrumentNumber = $firstVal;
+            }
+        }
+
+        $updateBooking = [
+            'amount_paid'        => $newPaid,
+            'amount_pending'     => $newPending,
+            'payment_status'     => $paymentStatus,
+            'payment_instrument' => $normalizedMethod,
+            'updated_at'         => now(),
+        ];
+        if (!empty($paymentDetails)) {
+            $updateBooking['payment_details'] = is_array($paymentDetails) ? json_encode($paymentDetails) : $paymentDetails;
+        }
+        if (!empty($instrumentNumber)) {
+            $updateBooking['payment_instrument_number'] = $instrumentNumber;
+        }
 
         DB::table('service_bookings')
             ->where('id', $booking->id)
             ->where('company_id', auth()->user()->company_id)
-            ->update([
-                'amount_paid'    => $newPaid,
-                'amount_pending' => $newPending,
-                'payment_status' => $paymentStatus,
-                'updated_at'     => now(),
-            ]);
+            ->update($updateBooking);
 
         return response()->json([
             'success'        => 'Payment recorded successfully',

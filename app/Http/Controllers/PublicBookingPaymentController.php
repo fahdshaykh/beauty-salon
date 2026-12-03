@@ -24,20 +24,26 @@ class PublicBookingPaymentController extends Controller
     /**
      * Show the public advance payment checkout page.
      */
-    public function show(string $slug, string $invoice)
+    public function show(Request $request, string $slug, string $invoice)
     {
         $pageSetting = BookingPageSetting::where('slug', $slug)->firstOrFail();
         $company     = Company::findOrFail($pageSetting->company_id);
 
-        $booking = ServiceBooking::where('company_id', $company->id)
-            ->where('invoice', $invoice)
-            ->with(['customer', 'user', 'services', 'payments'])
-            ->firstOrFail();
+        $booking = $this->resolveBooking(
+            $company->id,
+            $invoice,
+            $this->extractBookingId($request),
+            ['customer', 'user', 'services', 'payments']
+        );
 
         // If booking is already paid or deposit fulfilled, redirect to confirmed page
         if ($booking->payment_status === 'paid' || 
            ($booking->advance_amount > 0 && $booking->amount_paid >= $booking->advance_amount)) {
-            return redirect()->route('public_booking.confirmed', ['slug' => $slug, 'invoice' => $invoice]);
+            return redirect()->route('public_booking.confirmed', [
+                'slug'       => $slug,
+                'invoice'    => $invoice,
+                'booking_id' => $booking->id,
+            ]);
         }
 
         $paymentSetting = PaymentSetting::where('company_id', $company->id)->first();
@@ -77,10 +83,12 @@ class PublicBookingPaymentController extends Controller
     {
         $pageSetting = BookingPageSetting::where('slug', $slug)->firstOrFail();
         $company     = Company::findOrFail($pageSetting->company_id);
-        $booking     = ServiceBooking::where('company_id', $company->id)
-            ->where('invoice', $invoice)
-            ->with('customer')
-            ->firstOrFail();
+        $booking     = $this->resolveBooking(
+            $company->id,
+            $invoice,
+            $this->extractBookingId($request),
+            ['customer']
+        );
 
         $paymentSetting = PaymentSetting::where('company_id', $company->id)->first();
 
@@ -128,8 +136,8 @@ class PublicBookingPaymentController extends Controller
                     'company_id' => $company->id,
                     'slug'       => $slug,
                 ],
-                'success_url' => url('/book/' . $slug . '/payment/' . $booking->invoice . '/stripe-success?session_id={CHECKOUT_SESSION_ID}'),
-                'cancel_url'  => url('/book/' . $slug . '/payment/' . $booking->invoice . '?canceled=1'),
+                'success_url' => url('/book/' . $slug . '/payment/' . $booking->invoice . '/stripe-success?booking_id=' . $booking->id . '&session_id={CHECKOUT_SESSION_ID}'),
+                'cancel_url'  => url('/book/' . $slug . '/payment/' . $booking->invoice . '?booking_id=' . $booking->id . '&canceled=1'),
             ]);
 
             return response()->json([
@@ -153,24 +161,42 @@ class PublicBookingPaymentController extends Controller
     {
         $sessionId = $request->get('session_id');
         if (empty($sessionId)) {
-            return redirect()->route('public_booking.payment', ['slug' => $slug, 'invoice' => $invoice])
-                ->with('error', 'Missing Stripe checkout session.');
+            return redirect()->route('public_booking.payment', array_filter([
+                'slug'       => $slug,
+                'invoice'    => $invoice,
+                'booking_id' => $this->extractBookingId($request),
+            ]))->with('error', 'Missing Stripe checkout session.');
         }
 
         $pageSetting = BookingPageSetting::where('slug', $slug)->firstOrFail();
         $company     = Company::findOrFail($pageSetting->company_id);
-        $booking     = ServiceBooking::where('company_id', $company->id)
-            ->where('invoice', $invoice)
-            ->firstOrFail();
-
         $paymentSetting = PaymentSetting::where('company_id', $company->id)->firstOrFail();
+
+        $bookingId = $this->extractBookingId($request);
 
         try {
             \Stripe\Stripe::setApiKey(trim($paymentSetting->stripe_secret_key));
             $session = \Stripe\Checkout\Session::retrieve($sessionId);
 
+            $sessionBookingId = $session->metadata->booking_id
+                ?? $session->metadata['booking_id']
+                ?? $session->client_reference_id
+                ?? $bookingId;
+            $booking = $this->resolveBooking(
+                $company->id,
+                $invoice,
+                is_numeric($sessionBookingId) ? (int) $sessionBookingId : null
+            );
+
             if ($session->payment_status === 'paid') {
                 $paidAmount = (float)($session->amount_total / 100);
+                $paymentDetails = [
+                    'gateway'        => 'stripe',
+                    'session_id'     => $session->id,
+                    'payment_intent' => $session->payment_intent,
+                    'status'         => $session->payment_status,
+                    'currency'       => $session->currency,
+                ];
 
                 // Check if payment was already recorded to avoid duplicates
                 $exists = BookingPayment::where('booking_id', $booking->id)
@@ -183,13 +209,7 @@ class PublicBookingPaymentController extends Controller
                         'booking_id'      => $booking->id,
                         'amount'          => $paidAmount,
                         'payment_method'  => 'Stripe Card',
-                        'payment_details' => json_encode([
-                            'gateway'        => 'stripe',
-                            'session_id'     => $session->id,
-                            'payment_intent' => $session->payment_intent,
-                            'status'         => $session->payment_status,
-                            'currency'       => $session->currency,
-                        ]),
+                        'payment_details' => json_encode($paymentDetails),
                         'payment_file'    => null,
                         'payment_date'    => now()->format('Y-m-d'),
                         'payment_type'    => 'advance',
@@ -197,30 +217,41 @@ class PublicBookingPaymentController extends Controller
                         'created_by'      => $booking->user_id,
                     ]);
 
-                    $totalPaid = (float)$booking->amount_paid + $paidAmount;
-                    $remaining = max(0, (float)$booking->total_price - $totalPaid);
-
-                    $booking->update([
-                        'amount_paid'        => $totalPaid,
-                        'amount_pending'     => $remaining,
-                        'payment_status'     => ($remaining <= 0) ? 'paid' : 'partially_paid',
-                        'advance_amount'     => $paidAmount,
-                        'payment_instrument' => 'stripe',
-                    ]);
+                    $this->markAdvancePaymentRecorded(
+                        $booking,
+                        $paidAmount,
+                        'stripe',
+                        $session->payment_intent ?: $session->id,
+                        $paymentDetails
+                    );
 
                     // Trigger confirmed automation
                     $this->automationService->trigger('booking_confirmed', $booking);
+                } elseif (empty($booking->payment_instrument)) {
+                    $this->markAdvancePaymentRecorded(
+                        $booking,
+                        0.0,
+                        'stripe',
+                        $session->payment_intent ?: $session->id,
+                        $paymentDetails
+                    );
                 }
 
-                return redirect()->route('public_booking.confirmed', ['slug' => $slug, 'invoice' => $invoice])
-                    ->with('payment_success', 'Your advance deposit has been successfully paid via Stripe!');
+                return redirect()->route('public_booking.confirmed', [
+                    'slug'       => $slug,
+                    'invoice'    => $invoice,
+                    'booking_id' => $booking->id,
+                ])->with('payment_success', 'Your advance deposit has been successfully paid via Stripe!');
             }
         } catch (\Exception $e) {
             Log::error('Stripe verification failed: ' . $e->getMessage());
         }
 
-        return redirect()->route('public_booking.payment', ['slug' => $slug, 'invoice' => $invoice])
-            ->with('error', 'We could not verify your card payment. Please try again.');
+        return redirect()->route('public_booking.payment', array_filter([
+            'slug'       => $slug,
+            'invoice'    => $invoice,
+            'booking_id' => $bookingId,
+        ]))->with('error', 'We could not verify your card payment. Please try again.');
     }
 
     /**
@@ -230,9 +261,11 @@ class PublicBookingPaymentController extends Controller
     {
         $pageSetting = BookingPageSetting::where('slug', $slug)->firstOrFail();
         $company     = Company::findOrFail($pageSetting->company_id);
-        $booking     = ServiceBooking::where('company_id', $company->id)
-            ->where('invoice', $invoice)
-            ->firstOrFail();
+        $booking     = $this->resolveBooking(
+            $company->id,
+            $invoice,
+            $this->extractBookingId($request)
+        );
 
         $paymentSetting = PaymentSetting::where('company_id', $company->id)->first();
 
@@ -268,6 +301,7 @@ class PublicBookingPaymentController extends Controller
                 'intent' => 'CAPTURE',
                 'purchase_units' => [[
                     'reference_id' => 'booking_' . $booking->id,
+                    'custom_id'    => (string) $booking->id,
                     'description'  => 'Advance Deposit for Booking #' . $booking->invoice,
                     'amount'       => [
                         'currency_code' => $currency,
@@ -278,8 +312,8 @@ class PublicBookingPaymentController extends Controller
                     'brand_name'   => $company->company_name ?: 'Service Provider',
                     'landing_page' => 'BILLING',
                     'user_action'  => 'PAY_NOW',
-                    'return_url'   => route('public_booking.payment.paypal_success', ['slug' => $slug, 'invoice' => $booking->invoice]),
-                    'cancel_url'   => url('/book/' . $slug . '/payment/' . $booking->invoice . '?canceled=1'),
+                    'return_url'   => route('public_booking.payment.paypal_success', ['slug' => $slug, 'invoice' => $booking->invoice, 'booking_id' => $booking->id]),
+                    'cancel_url'   => url('/book/' . $slug . '/payment/' . $booking->invoice . '?booking_id=' . $booking->id . '&canceled=1'),
                 ],
             ];
 
@@ -323,9 +357,11 @@ class PublicBookingPaymentController extends Controller
 
         $pageSetting = BookingPageSetting::where('slug', $slug)->firstOrFail();
         $company     = Company::findOrFail($pageSetting->company_id);
-        $booking     = ServiceBooking::where('company_id', $company->id)
-            ->where('invoice', $invoice)
-            ->firstOrFail();
+        $booking     = $this->resolveBooking(
+            $company->id,
+            $invoice,
+            $this->extractBookingId($request)
+        );
 
         $paymentSetting = PaymentSetting::where('company_id', $company->id)->firstOrFail();
         $accessToken    = $paymentSetting->getPaypalAccessToken();
@@ -343,11 +379,17 @@ class PublicBookingPaymentController extends Controller
             if ($response->successful()) {
                 $captureData = $response->json();
                 if (($captureData['status'] ?? '') === 'COMPLETED') {
-                    $this->recordPaypalCapture($company, $booking, $captureData, $orderId);
+                    $resolvedBooking = $this->recordPaypalCapture($company, $booking, $captureData, $orderId);
 
                     return response()->json([
                         'success'      => true,
-                        'redirect_url' => route('public_booking.confirmed', ['slug' => $slug, 'invoice' => $invoice]) . '?paid=1&gateway=paypal',
+                        'redirect_url' => route('public_booking.confirmed', [
+                            'slug'       => $slug,
+                            'invoice'    => $invoice,
+                            'booking_id' => $resolvedBooking->id,
+                            'paid'       => 1,
+                            'gateway'    => 'paypal',
+                        ]),
                     ]);
                 }
             }
@@ -380,13 +422,16 @@ class PublicBookingPaymentController extends Controller
 
         $pageSetting    = BookingPageSetting::where('slug', $slug)->firstOrFail();
         $company        = Company::findOrFail($pageSetting->company_id);
-        $booking        = ServiceBooking::where('company_id', $company->id)->where('invoice', $invoice)->firstOrFail();
+        $booking        = $this->resolveBooking($company->id, $invoice, $this->extractBookingId($request));
         $paymentSetting = PaymentSetting::where('company_id', $company->id)->firstOrFail();
         $accessToken    = $paymentSetting->getPaypalAccessToken();
 
         if (!$accessToken) {
-            return redirect()->route('public_booking.payment', ['slug' => $slug, 'invoice' => $invoice])
-                ->with('error', 'PayPal authentication failed.');
+            return redirect()->route('public_booking.payment', [
+                'slug'       => $slug,
+                'invoice'    => $invoice,
+                'booking_id' => $booking->id,
+            ])->with('error', 'PayPal authentication failed.');
         }
 
         try {
@@ -398,10 +443,13 @@ class PublicBookingPaymentController extends Controller
             if ($response->successful()) {
                 $captureData = $response->json();
                 if (($captureData['status'] ?? '') === 'COMPLETED') {
-                    $this->recordPaypalCapture($company, $booking, $captureData, $orderId);
+                    $resolvedBooking = $this->recordPaypalCapture($company, $booking, $captureData, $orderId);
 
-                    return redirect()->route('public_booking.confirmed', ['slug' => $slug, 'invoice' => $invoice])
-                        ->with('payment_success', 'Your advance deposit has been successfully paid via PayPal!');
+                    return redirect()->route('public_booking.confirmed', [
+                        'slug'       => $slug,
+                        'invoice'    => $invoice,
+                        'booking_id' => $resolvedBooking->id,
+                    ])->with('payment_success', 'Your advance deposit has been successfully paid via PayPal!');
                 }
             }
 
@@ -410,25 +458,53 @@ class PublicBookingPaymentController extends Controller
             Log::error('PayPal Redirect Capture Exception: ' . $e->getMessage());
         }
 
-        return redirect()->route('public_booking.payment', ['slug' => $slug, 'invoice' => $invoice])
-            ->with('error', 'PayPal payment could not be completed. Please try again.');
+        return redirect()->route('public_booking.payment', [
+            'slug'       => $slug,
+            'invoice'    => $invoice,
+            'booking_id' => $booking->id,
+        ])->with('error', 'PayPal payment could not be completed. Please try again.');
     }
 
     /**
      * Persist captured PayPal deposit once and trigger confirmation automation.
      */
-    protected function recordPaypalCapture(Company $company, ServiceBooking $booking, array $captureData, string $orderId): void
+    protected function recordPaypalCapture(Company $company, ServiceBooking $booking, array $captureData, string $orderId): ServiceBooking
     {
-        $captureItem    = $captureData['purchase_units'][0]['payments']['captures'][0] ?? [];
+        $purchaseUnit   = $captureData['purchase_units'][0] ?? [];
+        $captureItem    = $purchaseUnit['payments']['captures'][0] ?? [];
         $captureId      = $captureItem['id'] ?? $orderId;
         $capturedAmount = (float)($captureItem['amount']['value'] ?? $booking->advance_amount);
+
+        $paypalBookingId = $purchaseUnit['custom_id'] ?? null;
+        if (empty($paypalBookingId) && !empty($purchaseUnit['reference_id']) && str_starts_with((string) $purchaseUnit['reference_id'], 'booking_')) {
+            $paypalBookingId = substr((string) $purchaseUnit['reference_id'], 8);
+        }
+        if (!empty($paypalBookingId) && ctype_digit((string) $paypalBookingId) && (int) $paypalBookingId !== (int) $booking->id) {
+            $matched = ServiceBooking::where('company_id', $company->id)
+                ->where('id', (int) $paypalBookingId)
+                ->first();
+            if ($matched) {
+                $booking = $matched;
+            }
+        }
 
         $exists = BookingPayment::where('booking_id', $booking->id)
             ->where('payment_method', 'PayPal (' . $captureId . ')')
             ->exists();
 
+        $paymentDetails = [
+            'gateway'    => 'paypal',
+            'order_id'   => $orderId,
+            'capture_id' => $captureId,
+            'status'     => $captureData['status'] ?? 'COMPLETED',
+            'raw'        => $captureData,
+        ];
+
         if ($exists) {
-            return;
+            if (empty($booking->payment_instrument)) {
+                $this->markAdvancePaymentRecorded($booking, 0.0, 'paypal', $captureId, $paymentDetails);
+            }
+            return $booking;
         }
 
         BookingPayment::create([
@@ -444,17 +520,64 @@ class PublicBookingPaymentController extends Controller
             'created_by'      => $booking->user_id,
         ]);
 
-        $totalPaid = (float)$booking->amount_paid + $capturedAmount;
-        $remaining = max(0, (float)$booking->total_price - $totalPaid);
-
-        $booking->update([
-            'amount_paid'        => $totalPaid,
-            'amount_pending'     => $remaining,
-            'payment_status'     => ($remaining <= 0) ? 'paid' : 'partially_paid',
-            'advance_amount'     => $capturedAmount,
-            'payment_instrument' => 'paypal',
-        ]);
+        $this->markAdvancePaymentRecorded($booking, $capturedAmount, 'paypal', $captureId, $paymentDetails);
 
         $this->automationService->trigger('booking_confirmed', $booking);
+
+        return $booking;
+    }
+
+    /**
+     * Resolve booking by explicit booking_id first, falling back to latest booking for the invoice.
+     */
+    protected function resolveBooking(int $companyId, string $invoice, ?int $bookingId = null, array $with = []): ServiceBooking
+    {
+        $query = ServiceBooking::where('company_id', $companyId);
+        if (!empty($with)) {
+            $query->with($with);
+        }
+
+        if (!empty($bookingId) && $bookingId > 0) {
+            $byId = (clone $query)->where('id', $bookingId)->where('invoice', $invoice)->first()
+                ?? (clone $query)->where('id', $bookingId)->first();
+            if ($byId) {
+                return $byId;
+            }
+        }
+
+        return $query->where('invoice', $invoice)
+            ->orderByDesc('id')
+            ->firstOrFail();
+    }
+
+    protected function extractBookingId(Request $request): ?int
+    {
+        $raw = $request->input('booking_id') ?? $request->query('booking_id');
+        return (!empty($raw) && ctype_digit((string) $raw)) ? (int) $raw : null;
+    }
+
+    /**
+     * Update service_bookings balances, status, and payment instrument after an online deposit.
+     */
+    protected function markAdvancePaymentRecorded(
+        ServiceBooking $booking,
+        float $paidAmount,
+        string $instrument,
+        ?string $instrumentNumber,
+        array $paymentDetails
+    ): void {
+        $totalWithVat = (float) $booking->total_price + (float) ($booking->vat ?? 0);
+        $totalPaid    = (float) $booking->amount_paid + $paidAmount;
+        $remaining    = max(0.0, $totalWithVat - $totalPaid);
+
+        $booking->update([
+            'amount_paid'               => $totalPaid,
+            'amount_pending'            => $remaining,
+            'payment_status'            => ($remaining <= 0.0) ? 'paid' : 'partial',
+            'advance_amount'            => ($paidAmount > 0) ? $paidAmount : $booking->advance_amount,
+            'payment_instrument'        => $instrument,
+            'payment_instrument_number' => $instrumentNumber,
+            'payment_details'           => json_encode($paymentDetails),
+        ]);
     }
 }

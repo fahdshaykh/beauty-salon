@@ -7,7 +7,9 @@ use App\Category;
 use App\Company;
 use App\Customer;
 use App\Models\BookingPageSetting;
+use App\Models\BookingPayment;
 use App\Models\PaymentMethod;
+use App\Models\PaymentSetting;
 use App\Models\Permission;
 use App\Models\Role;
 use App\Models\SubscriptionPlan;
@@ -18,6 +20,7 @@ use App\Services\Reports\BookingReportService;
 use App\User;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Http;
 use Spatie\Permission\PermissionRegistrar;
 use Tests\TestCase;
 
@@ -356,5 +359,149 @@ class OnlineBookingStatusTest extends TestCase
             'payment_instrument' => (string) $pm->id,
         ]);
         $this->assertArrayHasKey(3001, $byId);
+    }
+
+    public function test_next_invoice_number_ignores_non_numeric_invoices_and_public_payment_updates_exact_booking()
+    {
+        [$company, $user, $service, $page] = $this->createTenantWithService();
+
+        $customer = Customer::create([
+            'company_id'    => $company->id,
+            'first_name'    => 'Deposit',
+            'last_name'     => 'Client',
+            'primary_phone' => '5559990001',
+            'is_active'     => 1,
+            'is_deleted'    => 0,
+        ]);
+
+        // Existing booking #1 + trailing non-numeric invoice must NOT cause next invoice to become 1
+        $olderSameInv = ServiceBooking::create([
+            'company_id'     => $company->id,
+            'customer_id'    => $customer->id,
+            'user_id'        => $user->id,
+            'invoice'        => '1',
+            'due_date'       => now()->format('Y-m-d'),
+            'due_time'       => '10:00:00',
+            'service_time'   => 30,
+            'total_price'    => 20,
+            'service_status' => ServiceBooking::STATUS_BOOKED,
+            'payment_status' => 'paid',
+            'amount_paid'    => 20,
+        ]);
+
+        ServiceBooking::create([
+            'company_id'     => $company->id,
+            'customer_id'    => $customer->id,
+            'user_id'        => $user->id,
+            'invoice'        => 'INV-XYZ-9988',
+            'due_date'       => now()->format('Y-m-d'),
+            'due_time'       => '11:00:00',
+            'service_time'   => 30,
+            'total_price'    => 30,
+            'service_status' => ServiceBooking::STATUS_BOOKED,
+        ]);
+
+        $this->assertSame(2, ServiceBooking::nextInvoiceNumber($company->id));
+
+        // Even if two rows share invoice '1', passing booking_id + PayPal capture updates the exact booking
+        $targetBooking = ServiceBooking::create([
+            'company_id'        => $company->id,
+            'customer_id'       => $customer->id,
+            'user_id'           => $user->id,
+            'invoice'           => '1',
+            'due_date'          => now()->format('Y-m-d'),
+            'due_time'          => '12:00:00',
+            'service_time'      => 45,
+            'total_price'       => 65,
+            'advance_amount'    => 25,
+            'amount_paid'       => 0,
+            'amount_pending'    => 65,
+            'payment_status'    => 'unpaid',
+            'service_status'    => ServiceBooking::STATUS_BOOKED,
+            'is_online_booking' => true,
+        ]);
+        BookingDetail::create(['booking_id' => $targetBooking->id, 'service_id' => $service->id]);
+
+        PaymentSetting::create([
+            'company_id'           => $company->id,
+            'is_enabled'           => true,
+            'advance_payment_type' => 'fixed',
+            'advance_payment_value'=> 25,
+            'is_paypal_enabled'    => true,
+            'paypal_mode'          => 'sandbox',
+            'paypal_client_id'     => 'test-client-id',
+            'paypal_client_secret' => 'test-client-secret',
+            'currency'             => 'USD',
+        ]);
+
+        // Visiting payment page with booking_id should NOT wrongly redirect due to $olderSameInv being paid
+        $paymentPage = $this->get(route('public_booking.payment', [
+            'slug'       => $page->slug,
+            'invoice'    => '1',
+            'booking_id' => $targetBooking->id,
+        ]));
+        $paymentPage->assertStatus(200);
+        $paymentPage->assertSee('booking_id: ' . $targetBooking->id, false);
+
+        Http::fake([
+            'https://api-m.sandbox.paypal.com/v1/oauth2/token' => Http::response([
+                'access_token' => 'fake-paypal-token',
+                'expires_in'   => 3600,
+            ], 200),
+            'https://api-m.sandbox.paypal.com/v2/checkout/orders/ORDER-123/capture' => Http::response([
+                'id'             => 'ORDER-123',
+                'status'         => 'COMPLETED',
+                'purchase_units' => [[
+                    'reference_id' => 'booking_' . $targetBooking->id,
+                    'custom_id'    => (string) $targetBooking->id,
+                    'payments'     => [
+                        'captures' => [[
+                            'id'     => 'CAP-999',
+                            'amount' => ['value' => '25.00', 'currency_code' => 'USD'],
+                        ]],
+                    ],
+                ]],
+            ], 200),
+        ]);
+
+        $captureRes = $this->postJson(route('public_booking.payment.paypal_capture', [
+            'slug'    => $page->slug,
+            'invoice' => '1',
+        ]), [
+            'order_id'   => 'ORDER-123',
+            'booking_id' => $targetBooking->id,
+        ]);
+
+        $captureRes->assertStatus(200)->assertJson(['success' => true]);
+
+        $targetBooking->refresh();
+        $olderSameInv->refresh();
+
+        $this->assertSame('paypal', $targetBooking->payment_instrument);
+        $this->assertSame('CAP-999', $targetBooking->payment_instrument_number);
+        $this->assertSame('partial', $targetBooking->payment_status);
+        $this->assertEquals(25.0, (float) $targetBooking->amount_paid);
+        $this->assertEquals(40.0, (float) $targetBooking->amount_pending);
+        $this->assertNotNull($targetBooking->payment_details);
+        $this->assertNull($olderSameInv->payment_instrument);
+
+        $this->assertTrue(BookingPayment::where('booking_id', $targetBooking->id)->exists());
+
+        // Service bookings table shows both Partial badge and payment instrument badge ("Paypal")
+        $indexRes = $this->actingAs($user)->get(route('service-bookings.index'));
+        $indexRes->assertStatus(200);
+        $indexRes->assertSee('Partial');
+        $indexRes->assertSee('Paypal');
+
+        // Paying remaining balance via add_payment updates payment_instrument on service_bookings
+        $addPaymentRes = $this->actingAs($user)->postJson(route('service-bookings.add_payment', $targetBooking->id), [
+            'payment_amount' => 40,
+            'payment_method' => 'Stripe',
+        ]);
+        $addPaymentRes->assertStatus(200);
+
+        $targetBooking->refresh();
+        $this->assertSame('paid', $targetBooking->payment_status);
+        $this->assertSame('stripe', $targetBooking->payment_instrument);
     }
 }

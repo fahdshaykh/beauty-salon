@@ -87,15 +87,21 @@ class PublicBookingController extends Controller
     /**
      * Show confirmation page after successful booking.
      */
-    public function confirmed(string $slug, string $invoice)
+    public function confirmed(Request $request, string $slug, string $invoice)
     {
         $setting = BookingPageSetting::where('slug', $slug)->firstOrFail();
         $company = Company::findOrFail($setting->company_id);
 
-        $booking = ServiceBooking::where('company_id', $setting->company_id)
-            ->where('invoice', $invoice)
-            ->with(['customer', 'user', 'services'])
-            ->firstOrFail();
+        $query = ServiceBooking::where('company_id', $setting->company_id)
+            ->with(['customer', 'user', 'services']);
+
+        $bookingId = $request->query('booking_id');
+        if (!empty($bookingId) && ctype_digit((string) $bookingId)) {
+            $booking = (clone $query)->where('id', (int) $bookingId)->first()
+                ?? $query->where('invoice', $invoice)->orderByDesc('id')->firstOrFail();
+        } else {
+            $booking = $query->where('invoice', $invoice)->orderByDesc('id')->firstOrFail();
+        }
 
         return view('public_booking.confirmation', compact('setting', 'company', 'booking'));
     }

@@ -361,6 +361,9 @@
                 headers: {
                     'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content')
                 },
+                data: {
+                    booking_id: {{ $booking->id }}
+                },
                 success: function(res) {
                     if (res.success && res.checkout_url) {
                         window.location.href = res.checkout_url;
@@ -396,6 +399,9 @@
                 headers: {
                     'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content')
                 },
+                data: {
+                    booking_id: {{ $booking->id }}
+                },
                 success: function(res) {
                     if (res.success && res.approve_url) {
                         window.location.href = res.approve_url;
@@ -420,7 +426,10 @@
                         headers: {
                             'Content-Type': 'application/json',
                             'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content')
-                        }
+                        },
+                        body: JSON.stringify({
+                            booking_id: {{ $booking->id }}
+                        })
                     })
                     .then(function(res) { return res.json(); })
                     .then(function(orderData) {
@@ -438,7 +447,8 @@
                             'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content')
                         },
                         body: JSON.stringify({
-                            order_id: data.orderID
+                            order_id: data.orderID,
+                            booking_id: {{ $booking->id }}
                         })
                     })
                     .then(function(res) { return res.json(); })

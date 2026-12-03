@@ -124,6 +124,23 @@ class ServiceBooking extends Model
         return $this->hasMany(\App\Models\BookingPayment::class, 'booking_id', 'id')->orderBy('payment_date', 'asc')->orderBy('id', 'asc');
     }
 
+    /**
+     * Generate the next unique numeric invoice number for a company,
+     * ignoring any non-numeric invoice strings (e.g. "INV-XYZ-9988").
+     */
+    public static function nextInvoiceNumber(int $companyId): int
+    {
+        $maxNumeric = self::where('company_id', $companyId)
+            ->whereNotNull('invoice')
+            ->lockForUpdate()
+            ->pluck('invoice')
+            ->filter(fn ($inv) => ctype_digit((string) $inv))
+            ->map(fn ($inv) => (int) $inv)
+            ->max();
+
+        return ($maxNumeric ?: 0) + 1;
+    }
+
     // public function inventory()
     // {
     //     return $this->belongsTo('App\Inventory','inventory_id', 'id');

@@ -407,18 +407,24 @@
                                                 $pStatus = $book['payment_status'] ?? 'unpaid';
                                                 $pPaid = (float)($book['amount_paid'] ?? 0);
                                                 $pPending = (float)($book['amount_pending'] ?? 0);
+                                                $pMethod = trim((string)($book['payment_method'] ?? ''));
                                             @endphp
                                             @if($pStatus === 'paid')
                                                 <span class="badge badge-success text-white" style="font-size: 10px; padding: 2px 5px;" title="Fully Paid ({{ currency_symbol() }}{{ number_format($pPaid, 2) }})">
                                                     <i class="fas fa-check-circle mr-1"></i>Paid
                                                 </span>
-                                            @elseif($pStatus === 'partial')
+                                            @elseif(in_array($pStatus, ['partial', 'partially_paid'], true))
                                                 <span class="badge badge-warning text-dark font-weight-bold" style="font-size: 10px; padding: 2px 5px;" title="Paid: {{ currency_symbol() }}{{ number_format($pPaid, 2) }} | Due: {{ currency_symbol() }}{{ number_format($pPending, 2) }}">
                                                     <i class="fas fa-hourglass-half mr-1"></i>Partial ({{ currency_symbol() }}{{ number_format($pPending, 2) }} due)
                                                 </span>
                                             @else
                                                 <span class="badge badge-danger" style="font-size: 10px; padding: 2px 5px;" title="Unpaid: {{ currency_symbol() }}{{ number_format($pPending, 2) }} due">
                                                     <i class="fas fa-exclamation-circle mr-1"></i>Unpaid
+                                                </span>
+                                            @endif
+                                            @if($pMethod !== '' && ($pPaid > 0 || $pStatus === 'paid' || in_array($pStatus, ['partial', 'partially_paid'], true)))
+                                                <span class="badge badge-light border text-dark mt-1" style="font-size: 10px; padding: 2px 5px;" title="Paid via {{ ucfirst($pMethod) }}">
+                                                    <i class="fas fa-credit-card mr-1 text-primary"></i>{{ ucfirst($pMethod) }}
                                                 </span>
                                             @endif
                                         </td>

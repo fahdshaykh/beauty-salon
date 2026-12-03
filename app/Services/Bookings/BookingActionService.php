@@ -71,12 +71,7 @@ class BookingActionService
             if ($isNewFinancialYear) {
                 $nextInvoice = 1;
             } else {
-                $lastInvoice = ServiceBooking::where('company_id', $companyId)
-                    ->whereNotNull('invoice')
-                    ->lockForUpdate()
-                    ->orderBy('id', 'desc')
-                    ->value('invoice');
-                $nextInvoice = ($lastInvoice ? (int)$lastInvoice : 0) + 1;
+                $nextInvoice = ServiceBooking::nextInvoiceNumber($companyId);
             }
 
             $isDiscount = !empty($data['is_discount']) ? 1 : 0;

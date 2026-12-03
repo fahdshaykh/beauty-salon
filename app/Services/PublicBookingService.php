@@ -244,13 +244,8 @@ class PublicBookingService
             $services,
             $data
         ) {
-            // Thread-safe invoice generation
-            $lastInvoice = ServiceBooking::where('company_id', $companyId)
-                ->whereNotNull('invoice')
-                ->lockForUpdate()
-                ->orderBy('id', 'desc')
-                ->value('invoice');
-            $nextInvoice = ($lastInvoice ? (int)$lastInvoice : 0) + 1;
+            // Thread-safe unique numeric invoice generation (ignores non-numeric invoices)
+            $nextInvoice = ServiceBooking::nextInvoiceNumber($companyId);
 
             $isHomeService  = !empty($data['is_home_service']) ? 1 : 0;
             $bookingAddress = $isHomeService ? ($data['booking_address'] ?? $customer->address) : null;
@@ -302,12 +297,12 @@ class PublicBookingService
         }
 
         if ($requiresAdvance) {
-            $redirectUrl = url('/book/' . ($data['company_slug'] ?? '') . '/payment/' . $booking->invoice);
+            $redirectUrl = url('/book/' . ($data['company_slug'] ?? '') . '/payment/' . $booking->invoice) . '?booking_id=' . $booking->id;
             $message = 'Booking registered! Please proceed to advance payment.';
         } else {
             // Trigger Instant Confirmation Automation
             $this->automationService->trigger('booking_confirmed', $booking);
-            $redirectUrl = url('/book/' . ($data['company_slug'] ?? '') . '/confirmed/' . $booking->invoice);
+            $redirectUrl = url('/book/' . ($data['company_slug'] ?? '') . '/confirmed/' . $booking->invoice) . '?booking_id=' . $booking->id;
             $message = 'Your appointment has been successfully booked!';
         }
 
