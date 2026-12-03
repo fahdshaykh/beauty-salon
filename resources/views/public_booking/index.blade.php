@@ -647,11 +647,15 @@
                     <div class="form-group">
                         <label class="small font-weight-bold">Service Location / Street Address <span class="text-danger">*</span></label>
                         <div class="input-group">
-                            <input type="text" name="booking_address" id="booking_address" class="form-control" placeholder="House/Flat #, Street, Area">
+                            <input type="text" name="booking_address" id="booking_address" class="form-control" placeholder="Start typing address or click Use Current" autocomplete="off">
                             <div class="input-group-append">
-                                <span class="input-group-text bg-white"><i class="fas fa-map-marker-alt text-danger"></i></span>
+                                <button type="button" id="btnUseCurrentLocation" class="btn btn-outline-secondary bg-white border font-weight-bold" title="Fill with my current location" style="font-size: 13px; cursor: pointer;">
+                                    <i class="fas fa-map-marker-alt text-danger"></i>
+                                    <span class="ml-1 d-none d-sm-inline text-dark">Use Current</span>
+                                </button>
                             </div>
                         </div>
+                        <small id="address_location_status" class="form-text mt-1 small" style="display: none;"></small>
                     </div>
                 </div>
 
@@ -1139,5 +1143,7 @@
             }
         });
     </script>
+
+    @include('partials.booking_address_scripts')
 </body>
 </html>

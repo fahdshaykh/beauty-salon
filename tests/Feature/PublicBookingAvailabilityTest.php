@@ -6,12 +6,16 @@ use App\Category;
 use App\Company;
 use App\Customer;
 use App\Models\BookingPageSetting;
+use App\Models\Permission;
+use App\Models\Role;
 use App\Models\SubscriptionPlan;
 use App\ServiceBooking;
 use App\Services;
 use App\User;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Spatie\Permission\PermissionRegistrar;
 use Tests\TestCase;
 
 class PublicBookingAvailabilityTest extends TestCase
@@ -253,5 +257,58 @@ class PublicBookingAvailabilityTest extends TestCase
         ]));
         $bothBusyRes->assertStatus(200)->assertJson(['available' => false, 'reason' => 'conflict']);
         $this->assertContains('11:45', array_column($bothBusyRes->json('suggestions'), 'time_24'));
+    }
+
+    public function test_public_and_internal_booking_forms_render_address_autocomplete_and_current_location_button()
+    {
+        [$company, $tech1, $service, $page] = $this->createTenant(30);
+
+        // 1. With Google Maps key configured, public booking renders Places API (New) & Current Location UI
+        config(['services.google.maps_api_key' => 'test-google-key']);
+
+        $publicWithGoogle = $this->get(route('public_booking.show', $page->slug));
+        $publicWithGoogle->assertStatus(200);
+        $publicWithGoogle->assertSee('id="booking_address"', false);
+        $publicWithGoogle->assertSee('id="btnUseCurrentLocation"', false);
+        $publicWithGoogle->assertSee('id="address_location_status"', false);
+        $publicWithGoogle->assertSee('maps.googleapis.com/maps/api/js?key=test-google-key', false);
+        $publicWithGoogle->assertSee('AutocompleteSuggestion');
+        $publicWithGoogle->assertSee('bindCurrentLocationButton');
+
+        // 2. Without Google Maps key, Photon fallback still renders alongside Current Location button
+        config(['services.google.maps_api_key' => null]);
+
+        $publicPhoton = $this->get(route('public_booking.show', $page->slug));
+        $publicPhoton->assertStatus(200);
+        $publicPhoton->assertSee('id="btnUseCurrentLocation"', false);
+        $publicPhoton->assertSee('photon.komoot.io/api/');
+        $publicPhoton->assertSee('photon.komoot.io/reverse');
+
+        // 3. Internal booking_form still renders shared address autocomplete cleanly
+        $role = Role::firstOrCreate([
+            'name'       => 'admin',
+            'guard_name' => 'web',
+            'company_id' => $company->id,
+        ]);
+        foreach (['view bookings', 'create bookings', 'add bookings'] as $permName) {
+            $perm = Permission::firstOrCreate(['name' => $permName, 'guard_name' => 'web']);
+            $role->givePermissionTo($perm);
+        }
+        app(PermissionRegistrar::class)->setPermissionsTeamId($company->id);
+        $tech1->assignRole($role);
+        app(PermissionRegistrar::class)->forgetCachedPermissions();
+
+        DB::table('company_settings')->insert([
+            'company_id' => $company->id,
+            'tax_status' => 0,
+            'vat'        => 0,
+            'amount'     => 0,
+        ]);
+
+        config(['services.google.maps_api_key' => 'test-google-key']);
+        $internalForm = $this->actingAs($tech1)->get(route('service-bookings.create'));
+        $internalForm->assertStatus(200);
+        $internalForm->assertSee('id="booking_address"', false);
+        $internalForm->assertSee('maps.googleapis.com/maps/api/js?key=test-google-key', false);
     }
 }
