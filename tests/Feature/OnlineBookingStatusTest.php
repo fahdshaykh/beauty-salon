@@ -669,4 +669,98 @@ class OnlineBookingStatusTest extends TestCase
 
         $this->assertNull($booking->fresh()->in_progress_at);
     }
+
+    public function test_reports_filter_by_is_home_service_boolean_column()
+    {
+        [$company, $user, $service] = $this->createTenantWithService();
+
+        $homeCustomer = Customer::create([
+            'company_id'    => $company->id,
+            'first_name'    => 'Home',
+            'last_name'     => 'Client',
+            'primary_phone' => '5557770001',
+            'is_active'     => 1,
+            'is_deleted'    => 0,
+        ]);
+
+        $shopCustomer = Customer::create([
+            'company_id'    => $company->id,
+            'first_name'    => 'Shop',
+            'last_name'     => 'Client',
+            'primary_phone' => '5557770002',
+            'is_active'     => 1,
+            'is_deleted'    => 0,
+        ]);
+
+        $homeBooking = ServiceBooking::create([
+            'company_id'      => $company->id,
+            'customer_id'     => $homeCustomer->id,
+            'user_id'         => $user->id,
+            'invoice'         => 5001,
+            'due_date'        => now()->format('Y-m-d'),
+            'due_time'        => '11:00:00',
+            'service_time'    => 45,
+            'total_price'     => 85,
+            'service_status'  => ServiceBooking::STATUS_BOOKED,
+            'is_home_service' => true,
+        ]);
+        BookingDetail::create(['booking_id' => $homeBooking->id, 'service_id' => $service->id]);
+
+        $shopBooking = ServiceBooking::create([
+            'company_id'      => $company->id,
+            'customer_id'     => $shopCustomer->id,
+            'user_id'         => $user->id,
+            'invoice'         => 5002,
+            'due_date'        => now()->format('Y-m-d'),
+            'due_time'        => '12:00:00',
+            'service_time'    => 45,
+            'total_price'     => 65,
+            'service_status'  => ServiceBooking::STATUS_BOOKED,
+            'is_home_service' => false,
+        ]);
+        BookingDetail::create(['booking_id' => $shopBooking->id, 'service_id' => $service->id]);
+
+        // Reports form shows All Service Locations / Home Service Only / At Shop / Office Only
+        $formRes = $this->actingAs($user)->get(route('reports.index'));
+        $formRes->assertStatus(200);
+        $formRes->assertSee('All Service Locations');
+        $formRes->assertSee('Home Service Only');
+        $formRes->assertSee('At Shop / Office Only');
+
+        // Filter by is_home_service = '1' -> only Home Client
+        $homeOnly = $this->actingAs($user)->get(route('reports.record_find', [
+            'start_date'      => now()->format('Y-m-d'),
+            'end_date'        => now()->format('Y-m-d'),
+            'is_home_service' => '1',
+        ]));
+        $homeOnly->assertStatus(200);
+        $homeOnly->assertSee('Home Client');
+        $homeOnly->assertDontSee('Shop Client');
+
+        // Filter by is_home_service = '0' -> only Shop Client (ensures '0' is NOT ignored by empty())
+        $shopOnly = $this->actingAs($user)->get(route('reports.record_find', [
+            'start_date'      => now()->format('Y-m-d'),
+            'end_date'        => now()->format('Y-m-d'),
+            'is_home_service' => '0',
+        ]));
+        $shopOnly->assertStatus(200);
+        $shopOnly->assertSee('Shop Client');
+        $shopOnly->assertDontSee('Home Client');
+
+        // CSV export honors is_home_service='1'
+        $csvRes = $this->actingAs($user)->get(route('reports.export', [
+            'start_date'      => now()->format('Y-m-d'),
+            'end_date'        => now()->format('Y-m-d'),
+            'category_id'     => 'no',
+            'service_id'      => 'no',
+            'status_id'       => 'no',
+            'payment_type'    => 'no',
+            'is_home_service' => '1',
+        ]));
+        $csvRes->assertStatus(200);
+        $csvContent = $csvRes->streamedContent();
+        $this->assertStringContainsString('Home Client', $csvContent);
+        $this->assertStringContainsString('Home Service', $csvContent);
+        $this->assertStringNotContainsString('Shop Client', $csvContent);
+    }
 }

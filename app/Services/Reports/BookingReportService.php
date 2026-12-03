@@ -91,6 +91,16 @@ class BookingReportService
             }
         }
 
+        // Home service / location filter ('1' = Home Service, '0' = At Shop / Office)
+        $isHomeService = $filters['is_home_service'] ?? null;
+        if ($isHomeService !== null && $isHomeService !== '' && !in_array((string) $isHomeService, ['no', 'all'], true)) {
+            if (in_array((string) $isHomeService, ['1', 'true', 'home'], true)) {
+                $query->where('is_home_service', 1);
+            } elseif (in_array((string) $isHomeService, ['0', 'false', 'shop'], true)) {
+                $query->where('is_home_service', 0);
+            }
+        }
+
         // Payment instrument filter (ignores 'no', 'no_payment', empty)
         $paymentType = $filters['payment_instrument'] ?? $filters['payment_type'] ?? null;
         if (!empty($paymentType) && !in_array((string) $paymentType, ['no', 'no_payment', '0'], true)) {
@@ -203,6 +213,7 @@ class BookingReportService
                 'address'           => $address,
                 'booking_status'    => $firstBooking->service_status,
                 'is_online_booking' => (bool) ($firstBooking->is_online_booking ?? false),
+                'is_home_service'   => (bool) ($firstBooking->is_home_service ?? false),
                 'services'          => $servicesList,
             ];
 
@@ -255,6 +266,7 @@ class BookingReportService
                 'Due Time',
                 'Status',
                 'Booking Source',
+                'Service Location',
                 'Payment Method',
             ]);
 
@@ -292,6 +304,7 @@ class BookingReportService
                         $booking->due_time,
                         $statusLabel,
                         $isOnline ? 'Online Booking' : 'Company',
+                        !empty($booking->is_home_service) ? 'Home Service' : 'At Shop / Office',
                         $booking->payment_instrument,
                     ]);
                 }

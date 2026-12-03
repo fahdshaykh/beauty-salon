@@ -449,6 +449,7 @@ class ReportController extends Controller
             'payment_instrument' => $payment_type,
             'user_id'            => $request->query('user_id'),
             'booking_source'     => $request->query('booking_source'),
+            'is_home_service'    => $request->query('is_home_service'),
         ]);
     }
 

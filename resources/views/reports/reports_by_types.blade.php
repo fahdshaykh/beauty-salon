@@ -241,10 +241,12 @@ $export_status_id    = request('status_id') ?: 'no';
 $export_payment_type  = request('payment_instrument') ?: (request('payment_type') ?: ($payment_type ?? 'no'));
 $export_user_id       = request('user_id') ?: 'no';
 $export_booking_source = request('booking_source') ?: 'no';
+$export_is_home_service = request('is_home_service');
 $export_query = http_build_query(array_filter([
-    'user_id'        => $export_user_id !== 'no' ? $export_user_id : null,
-    'booking_source' => $export_booking_source !== 'no' ? $export_booking_source : null,
-]));
+    'user_id'         => $export_user_id !== 'no' ? $export_user_id : null,
+    'booking_source'  => $export_booking_source !== 'no' ? $export_booking_source : null,
+    'is_home_service' => ($export_is_home_service !== null && $export_is_home_service !== '' && $export_is_home_service !== 'no') ? $export_is_home_service : null,
+], fn ($val) => $val !== null));
 ?>
 
         <div class="card">

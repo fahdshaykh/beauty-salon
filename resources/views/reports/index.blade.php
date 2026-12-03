@@ -142,6 +142,14 @@
                     </div>
 
                     <div class="col-12 col-sm-6 col-md-3 mb-3">
+                      <select class="form-control js-example-basic-single w-100" name="is_home_service" id="is_home_service" style="width: 100%;">
+                        <option value="no" {{ old('is_home_service', request('is_home_service')) == 'no' ? 'selected' : '' }}>All Service Locations</option>
+                        <option value="1" {{ (string) old('is_home_service', request('is_home_service')) === '1' ? 'selected' : '' }}>Home Service Only</option>
+                        <option value="0" {{ (string) old('is_home_service', request('is_home_service')) === '0' ? 'selected' : '' }}>At Shop / Office Only</option>
+                      </select>
+                    </div>
+
+                    <div class="col-12 col-sm-6 col-md-3 mb-3">
                       <select class="form-control js-example-basic-single w-100" name="payment_instrument" id="payment_instrument" style="width: 100%;">
                         <option value="no" {{ old('payment_instrument', request('payment_instrument')) == 'no' ? 'selected' : '' }}>All Payment Methods</option>
                         @php
