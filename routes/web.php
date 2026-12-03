@@ -110,6 +110,7 @@ Route::get('/clear-view', fn() => \Artisan::call('view:clear') ? \Artisan::outpu
 // ──────────────────────────────────────
 Route::get('/book/{slug}', [PublicBookingController::class, 'show'])->name('public_booking.show');
 Route::get('/book/{slug}/slots', [PublicBookingController::class, 'getSlots'])->name('public_booking.slots');
+Route::get('/book/{slug}/check-availability', [PublicBookingController::class, 'checkAvailability'])->name('public_booking.check_availability');
 Route::post('/book/{slug}/submit', [PublicBookingController::class, 'submit'])->name('public_booking.submit');
 Route::get('/book/{slug}/confirmed/{invoice}', [PublicBookingController::class, 'confirmed'])->name('public_booking.confirmed');
 Route::post('/book/{slug}/ai-assistant', [PublicBookingController::class, 'aiChat'])->name('public_booking.ai');

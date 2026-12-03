@@ -237,6 +237,72 @@
             border-color: var(--primary);
         }
 
+        /* Real-Time Availability Feedback & Suggestion Chips */
+        .availability-box {
+            border-radius: 12px;
+            padding: 12px 14px;
+            font-size: 13px;
+            border: 1px solid var(--border);
+            background: #f8fafc;
+            transition: all 0.2s ease;
+        }
+        .availability-box.is-available {
+            background: #ecfdf5;
+            border-color: #a7f3d0;
+            color: #065f46;
+        }
+        .availability-box.is-conflict {
+            background: #fffbeb;
+            border-color: #fde68a;
+            color: #92400e;
+        }
+        .availability-box.is-checking {
+            background: #f1f5f9;
+            border-color: #cbd5e1;
+            color: #475569;
+        }
+        .suggestion-chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            background: #ffffff;
+            border: 1px solid #f59e0b;
+            color: #92400e;
+            border-radius: 20px;
+            padding: 5px 12px;
+            font-size: 12px;
+            font-weight: 700;
+            cursor: pointer;
+            margin: 4px 6px 2px 0;
+            transition: all 0.15s ease;
+        }
+        .suggestion-chip:hover {
+            background: var(--primary);
+            border-color: var(--primary);
+            color: #ffffff;
+            transform: translateY(-1px);
+        }
+        .browse-slots-toggle {
+            background: transparent;
+            border: 1px dashed #cbd5e1;
+            border-radius: 10px;
+            padding: 8px 12px;
+            font-size: 12.5px;
+            font-weight: 600;
+            color: #475569;
+            width: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            cursor: pointer;
+            transition: all 0.15s ease;
+        }
+        .browse-slots-toggle:hover {
+            border-color: var(--primary);
+            color: var(--primary);
+            background: var(--primary-light);
+        }
+
         /* Floating AI Widget */
         .ai-float-btn {
             position: fixed;
@@ -422,11 +488,14 @@
                 <div class="services-list">
                     @forelse($categories as $category)
                         @foreach($category->services_booking as $service)
-                            <div class="service-item cat-item cat_{{ $category->id }}" data-id="{{ $service->id }}" data-price="{{ $service->price }}" data-duration="{{ $service->duration ?: 30 }}" data-name="{{ $service->name }}">
+                            @php
+                                $serviceDuration = (int) ($service->service_time ?: ($service->duration ?: 30));
+                            @endphp
+                            <div class="service-item cat-item cat_{{ $category->id }}" data-id="{{ $service->id }}" data-price="{{ $service->price }}" data-duration="{{ $serviceDuration }}" data-name="{{ $service->name }}">
                                 <div class="service-info pr-3">
                                     <h6>{{ $service->name }}</h6>
                                     <div class="service-meta">
-                                        <span><i class="far fa-clock mr-1"></i> {{ $service->duration ?: 30 }} mins</span>
+                                        <span><i class="far fa-clock mr-1"></i> {{ $serviceDuration }} mins</span>
                                         <span class="badge badge-light border">{{ $category->name }}</span>
                                     </div>
                                     @if($service->description)
@@ -488,29 +557,54 @@
             </div>
             @endif
 
-            <!-- 4. Date & Time Slot Picker Block -->
-            <div class="booking-card">
+            <!-- 4. Date & Flexible Time Picker Block -->
+            <div class="booking-card" id="schedule_section">
                 <div class="section-header">
                     <span class="section-num">4</span>
                     <div>
                         <h5 class="section-title">Appointment Date & Time</h5>
-                        <small class="text-muted">Select an available slot</small>
+                        <small class="text-muted">Pick your preferred date and time — availability checks automatically</small>
                     </div>
                 </div>
 
-                <!-- Date Picker Input -->
+                <!-- Date & Preferred Time Inputs -->
                 <div class="row mb-3">
-                    <div class="col-md-6">
-                        <label class="font-weight-bold small">Pick a Date</label>
+                    <div class="col-md-6 mb-3 mb-md-0">
+                        <label class="font-weight-bold small">Pick a Date <span class="text-danger">*</span></label>
                         <input type="date" name="due_date" id="due_date_input" class="form-control" min="{{ date('Y-m-d') }}" value="{{ date('Y-m-d') }}" required>
                     </div>
+                    <div class="col-md-6">
+                        <label class="font-weight-bold small">Preferred Time <span class="text-danger">*</span></label>
+                        <div class="input-group">
+                            <input type="time" id="due_time_picker" class="form-control" required>
+                            <div class="input-group-append">
+                                <span class="input-group-text bg-white text-muted"><i class="far fa-clock"></i></span>
+                            </div>
+                        </div>
+                        <small class="text-muted d-block mt-1">
+                            Hours: 09:00 AM – 08:00 PM &bull; Duration: <strong id="selected_duration_label">30 mins</strong>
+                        </small>
+                    </div>
                 </div>
 
-                <!-- Available Slots Container -->
-                <label class="font-weight-bold small mb-2">Available Slots for Selected Date</label>
-                <div id="slots_container" class="row">
-                    <div class="col-12 py-3 text-center text-muted">
-                        <i class="fas fa-spinner fa-spin mr-1"></i> Loading real-time open slots...
+                <!-- Real-Time Availability Feedback & 1-Click Suggested Times -->
+                <div id="time_availability_feedback" class="availability-box mb-3" style="display: none;"></div>
+
+                <!-- Optional Quick-Browse Open Slots -->
+                <div>
+                    <button type="button" class="browse-slots-toggle" id="btnToggleSlotsDrawer" aria-expanded="false">
+                        <span>
+                            <i class="far fa-calendar-check mr-1 text-primary"></i>
+                            Or browse quick open times (<span id="open_slots_count">checking...</span>)
+                        </span>
+                        <i class="fas fa-chevron-down" id="slotsDrawerChevron"></i>
+                    </button>
+                    <div id="slots_drawer" class="mt-2" style="display: none;">
+                        <div id="slots_container" class="row">
+                            <div class="col-12 py-3 text-center text-muted small">
+                                <i class="fas fa-spinner fa-spin mr-1"></i> Loading real-time open slots...
+                            </div>
+                        </div>
                     </div>
                 </div>
                 <input type="hidden" name="due_time" id="due_time_input" required>
@@ -654,6 +748,20 @@
                 }
             });
 
+            let isTimeAvailable = null;
+            let availabilityTimer = null;
+            let availabilityReqSeq = 0;
+
+            function getTotalDuration() {
+                let totalDuration = 0;
+                Object.values(selectedServices).forEach(s => totalDuration += s.duration);
+                return totalDuration > 0 ? totalDuration : 30;
+            }
+
+            function refreshDurationLabel() {
+                $('#selected_duration_label').text(getTotalDuration() + ' mins');
+            }
+
             // Service Selection Toggle
             $('.service-item').click(function (e) {
                 if ($(e.target).closest('button').length === 0 && !$(e.target).hasClass('service-item')) return;
@@ -673,7 +781,11 @@
                 }
 
                 updateSummary();
+                refreshDurationLabel();
                 loadSlots();
+                if ($('#due_time_picker').val()) {
+                    checkTimeAvailability();
+                }
             });
 
             // Technician Selection
@@ -683,25 +795,137 @@
                 const techId = $(this).data('tech-id');
                 $('#user_id_input').val(techId);
                 loadSlots();
+                if ($('#due_time_picker').val()) {
+                    checkTimeAvailability();
+                }
             });
 
             // Date Change
             $('#due_date_input').change(function () {
                 loadSlots();
+                if ($('#due_time_picker').val()) {
+                    checkTimeAvailability();
+                }
             });
 
-            // Load Slots via AJAX
+            // Custom Time Picker Input/Change (debounced real-time AJAX check)
+            $('#due_time_picker').on('input change', function () {
+                const val = $(this).val();
+                $('#due_time_input').val(val);
+                syncSlotPillHighlight(val);
+
+                clearTimeout(availabilityTimer);
+                if (!val) {
+                    isTimeAvailable = null;
+                    $('#time_availability_feedback').hide().removeClass('is-available is-conflict is-checking').empty();
+                    return;
+                }
+                availabilityTimer = setTimeout(checkTimeAvailability, 320);
+            });
+
+            // Toggle Browse Open Slots Drawer
+            $('#btnToggleSlotsDrawer').click(function () {
+                const isOpen = $('#slots_drawer').is(':visible');
+                $('#slots_drawer').slideToggle(180);
+                $(this).attr('aria-expanded', !isOpen);
+                $('#slotsDrawerChevron').toggleClass('fa-chevron-down fa-chevron-up');
+            });
+
+            function syncSlotPillHighlight(time24) {
+                $('.slot-pill').removeClass('active');
+                if (time24) {
+                    $(`.slot-pill[data-time="${time24}"]`).addClass('active');
+                }
+            }
+
+            function renderAvailabilityConflict(message, suggestions) {
+                const $box = $('#time_availability_feedback');
+                let html = `<div class="d-flex align-items-start">
+                    <i class="fas fa-exclamation-triangle mr-2 mt-1"></i>
+                    <div class="w-100">
+                        <div class="font-weight-bold">${message}</div>`;
+
+                if (Array.isArray(suggestions) && suggestions.length > 0) {
+                    html += `<div class="mt-2">
+                        <span class="small font-weight-bold d-block mb-1">Click an available time to select it:</span>
+                        <div>`;
+                    suggestions.forEach(s => {
+                        html += `<button type="button" class="suggestion-chip" data-time="${s.time_24}">
+                            <i class="far fa-clock"></i> ${s.time_12}
+                        </button>`;
+                    });
+                    html += `</div></div>`;
+                } else {
+                    html += `<div class="small mt-1">No open slots remain on this date. Please pick another date above.</div>`;
+                }
+
+                html += `</div></div>`;
+
+                $box.removeClass('is-available is-checking').addClass('is-conflict').html(html).show();
+
+                $box.find('.suggestion-chip').click(function () {
+                    const chosenTime = $(this).data('time');
+                    $('#due_time_picker').val(chosenTime);
+                    $('#due_time_input').val(chosenTime);
+                    syncSlotPillHighlight(chosenTime);
+                    checkTimeAvailability();
+                });
+            }
+
+            function checkTimeAvailability() {
+                const date = $('#due_date_input').val();
+                const time = $('#due_time_picker').val();
+                const userId = $('#user_id_input').val();
+                const duration = getTotalDuration();
+
+                if (!date || !time) {
+                    return;
+                }
+
+                $('#due_time_input').val(time);
+                const seq = ++availabilityReqSeq;
+                const $box = $('#time_availability_feedback');
+
+                $box.removeClass('is-available is-conflict').addClass('is-checking')
+                    .html('<i class="fas fa-spinner fa-spin mr-1"></i> Checking availability for your selected time...')
+                    .show();
+
+                $.get(`/book/${slug}/check-availability`, {
+                    date,
+                    time,
+                    user_id: userId,
+                    duration
+                }, function (res) {
+                    if (seq !== availabilityReqSeq) return;
+
+                    if (res.available) {
+                        isTimeAvailable = true;
+                        $box.removeClass('is-conflict is-checking').addClass('is-available')
+                            .html(`<i class="fas fa-check-circle mr-1"></i> <strong>${res.message}</strong>`)
+                            .show();
+                    } else {
+                        isTimeAvailable = false;
+                        renderAvailabilityConflict(res.message || 'That time is unavailable.', res.suggestions || []);
+                    }
+                }).fail(function () {
+                    if (seq !== availabilityReqSeq) return;
+                    isTimeAvailable = null;
+                    $box.hide();
+                });
+            }
+
+            // Load Open Slots via AJAX (for optional browse drawer & initial default time)
             function loadSlots() {
                 const date = $('#due_date_input').val();
                 const userId = $('#user_id_input').val();
-                let totalDuration = 0;
-                Object.values(selectedServices).forEach(s => totalDuration += s.duration);
-                if (totalDuration === 0) totalDuration = 30;
+                const totalDuration = getTotalDuration();
 
-                $('#slots_container').html('<div class="col-12 py-3 text-center text-muted"><i class="fas fa-spinner fa-spin mr-1"></i> Checking available slots...</div>');
+                $('#slots_container').html('<div class="col-12 py-3 text-center text-muted small"><i class="fas fa-spinner fa-spin mr-1"></i> Checking available slots...</div>');
+                $('#open_slots_count').text('checking...');
 
                 $.get(`/book/${slug}/slots`, { date, user_id: userId, duration: totalDuration }, function (res) {
                     if (res.success && res.slots.length > 0) {
+                        $('#open_slots_count').text(`${res.slots.length} open`);
                         let html = '';
                         res.slots.forEach(slot => {
                             html += `
@@ -713,15 +937,29 @@
                         });
                         $('#slots_container').html(html);
 
+                        // Auto-fill first open time only if user hasn't picked a time yet
+                        if (!$('#due_time_picker').val()) {
+                            const firstTime = res.slots[0].time_24;
+                            $('#due_time_picker').val(firstTime);
+                            $('#due_time_input').val(firstTime);
+                            checkTimeAvailability();
+                        }
+                        syncSlotPillHighlight($('#due_time_picker').val());
+
                         // Select slot listener
                         $('.slot-pill').click(function () {
-                            $('.slot-pill').removeClass('active');
-                            $(this).addClass('active');
-                            $('#due_time_input').val($(this).data('time'));
+                            const chosen = $(this).data('time');
+                            $('#due_time_picker').val(chosen);
+                            $('#due_time_input').val(chosen);
+                            syncSlotPillHighlight(chosen);
+                            checkTimeAvailability();
                         });
                     } else {
-                        $('#slots_container').html('<div class="col-12 py-3 text-center text-danger small"><i class="fas fa-calendar-times mr-1"></i> No slots available for this date. Please pick another date.</div>');
-                        $('#due_time_input').val('');
+                        $('#open_slots_count').text('0 open');
+                        $('#slots_container').html('<div class="col-12 py-3 text-center text-danger small"><i class="fas fa-calendar-times mr-1"></i> No open slots available for this date. Please pick another date.</div>');
+                        if (!$('#due_time_picker').val()) {
+                            $('#due_time_input').val('');
+                        }
                     }
                 });
             }
@@ -755,7 +993,8 @@
                 $('#total_price_display').text('$' + total.toFixed(2));
             }
 
-            // Initial slot loading
+            // Initial slot & duration loading
+            refreshDurationLabel();
             loadSlots();
 
             // Submit Booking Form
@@ -769,8 +1008,19 @@
                     return;
                 }
 
-                if (!$('#due_time_input').val()) {
-                    alert('Please choose an available appointment time slot.');
+                const pickedTime = $('#due_time_picker').val() || $('#due_time_input').val();
+                $('#due_time_input').val(pickedTime);
+
+                if (!pickedTime) {
+                    alert('Please select your preferred appointment time.');
+                    $('html, body').animate({ scrollTop: $('#schedule_section').offset().top - 20 }, 300);
+                    $('#due_time_picker').focus();
+                    return;
+                }
+
+                if (isTimeAvailable === false) {
+                    $('html, body').animate({ scrollTop: $('#schedule_section').offset().top - 20 }, 300);
+                    $('#due_time_picker').focus();
                     return;
                 }
 
@@ -789,7 +1039,13 @@
                         if (res.success && res.redirect_url) {
                             window.location.href = res.redirect_url;
                         } else {
-                            alert(res.message || 'Booking submission failed. Please try again.');
+                            if (Array.isArray(res.suggestions) || Array.isArray(res.conflicts)) {
+                                isTimeAvailable = false;
+                                renderAvailabilityConflict(res.message || 'Selected time is not available.', res.suggestions || []);
+                                $('html, body').animate({ scrollTop: $('#schedule_section').offset().top - 20 }, 300);
+                            } else {
+                                alert(res.message || 'Booking submission failed. Please try again.');
+                            }
                             $('#btnSubmitBooking').prop('disabled', false).html('Confirm & Complete Booking <i class="fas fa-arrow-right ml-2"></i>');
                         }
                     },

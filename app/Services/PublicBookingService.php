@@ -81,11 +81,15 @@ class PublicBookingService
         ];
     }
 
+    public const OPEN_HOUR = 9;
+    public const CLOSE_HOUR = 20;
+
     /**
-     * Compute open real-time slots for a given date and service duration.
+     * Compute open real-time slots for a given date and service duration (single DB query).
      */
     public function getAvailableSlots(int $companyId, string $date, ?int $userId = null, int $durationMinutes = 30): array
     {
+        $durationMinutes = max(15, $durationMinutes);
         $targetDate = Carbon::parse($date)->startOfDay();
         $today = now()->startOfDay();
 
@@ -93,67 +97,39 @@ class PublicBookingService
             return [];
         }
 
-        // Standard working hours: 09:00 AM to 08:00 PM (30 min increments)
-        $startHour = 9;
-        $endHour   = 20;
-
-        $slots = [];
-        $now = now();
-
-        $activeStaff = User::where('company_id', $companyId)
-            ->where('is_active', 1)
-            ->where('is_deleted', 0)
-            ->pluck('id')
-            ->toArray();
-
+        $activeStaff = $this->getActiveStaffIds($companyId);
         if (empty($activeStaff)) {
             return [];
         }
 
-        for ($hour = $startHour; $hour < $endHour; $hour++) {
-            foreach ([0, 30] as $minute) {
-                $slotTime = sprintf('%02d:%02d:00', $hour, $minute);
-                $slotCarbon = Carbon::parse($date . ' ' . $slotTime);
+        $staffToCheck = ($userId && in_array($userId, $activeStaff, true)) ? [$userId] : $activeStaff;
+        $dayBookings = $this->getDayBookings($companyId, $date, $staffToCheck);
 
-                // Skip past times if today
-                if ($targetDate->equalTo($today) && $slotCarbon->lte($now)) {
+        $slots = [];
+        $now = now();
+
+        for ($hour = self::OPEN_HOUR; $hour < self::CLOSE_HOUR; $hour++) {
+            foreach ([0, 30] as $minute) {
+                $slotStart = Carbon::parse($date . ' ' . sprintf('%02d:%02d:00', $hour, $minute));
+
+                if ($targetDate->equalTo($today) && $slotStart->lte($now)) {
                     continue;
                 }
 
-                $timeLabel = $slotCarbon->format('h:i A');
+                $slotEnd = $slotStart->copy()->addMinutes($durationMinutes);
+                $isAvailable = false;
 
-                if ($userId && in_array($userId, $activeStaff)) {
-                    // Check specific technician
-                    $check = $this->availabilityService->checkAvailability(
-                        $companyId,
-                        $userId,
-                        $date,
-                        $slotTime,
-                        $durationMinutes
-                    );
-                    $isAvailable = $check['available'];
-                } else {
-                    // Check if AT LEAST ONE technician is available
-                    $isAvailable = false;
-                    foreach ($activeStaff as $staffId) {
-                        $check = $this->availabilityService->checkAvailability(
-                            $companyId,
-                            $staffId,
-                            $date,
-                            $slotTime,
-                            $durationMinutes
-                        );
-                        if ($check['available']) {
-                            $isAvailable = true;
-                            break;
-                        }
+                foreach ($staffToCheck as $staffId) {
+                    if ($this->availabilityService->findConflictsInCollection($dayBookings, $staffId, $date, $slotStart, $slotEnd)->isEmpty()) {
+                        $isAvailable = true;
+                        break;
                     }
                 }
 
                 if ($isAvailable) {
                     $slots[] = [
-                        'time_24'   => $slotCarbon->format('H:i'),
-                        'time_12'   => $timeLabel,
+                        'time_24'   => $slotStart->format('H:i'),
+                        'time_12'   => $slotStart->format('h:i A'),
                         'available' => true,
                     ];
                 }
@@ -161,6 +137,260 @@ class PublicBookingService
         }
 
         return $slots;
+    }
+
+    /**
+     * Check custom requested time availability with human-readable conflicts & nearest alternatives.
+     */
+    public function checkTimeAvailability(
+        int $companyId,
+        string $date,
+        string $rawTime,
+        ?int $userId = null,
+        int $durationMinutes = 30
+    ): array {
+        $durationMinutes = max(15, $durationMinutes);
+        $targetDate = Carbon::parse($date)->startOfDay();
+        $today = now()->startOfDay();
+
+        try {
+            $parsedTime = Carbon::parse($rawTime)->format('H:i:00');
+            $requestedStart = Carbon::parse($date . ' ' . $parsedTime);
+        } catch (\Exception $e) {
+            return [
+                'available'   => false,
+                'reason'      => 'invalid_time',
+                'message'     => 'Please enter a valid appointment time.',
+                'conflicts'   => [],
+                'suggestions' => [],
+            ];
+        }
+
+        $requestedEnd = $requestedStart->copy()->addMinutes($durationMinutes);
+        $time12 = $requestedStart->format('h:i A');
+        $endTime12 = $requestedEnd->format('h:i A');
+
+        $activeStaff = $this->getActiveStaffIds($companyId);
+        if (empty($activeStaff)) {
+            return [
+                'available'   => false,
+                'reason'      => 'no_staff',
+                'message'     => 'No specialists are currently available for online booking.',
+                'time_24'     => $requestedStart->format('H:i'),
+                'time_12'     => $time12,
+                'end_time_12' => $endTime12,
+                'conflicts'   => [],
+                'suggestions' => [],
+            ];
+        }
+
+        $specificStaff = ($userId && in_array($userId, $activeStaff, true)) ? $userId : null;
+        $staffToCheck = $specificStaff ? [$specificStaff] : $activeStaff;
+        $dayBookings = $this->getDayBookings($companyId, $date, $staffToCheck);
+
+        // 1. Reject past dates/times
+        if ($targetDate->lt($today) || ($targetDate->equalTo($today) && $requestedStart->lte(now()))) {
+            return [
+                'available'   => false,
+                'reason'      => 'past_time',
+                'message'     => "{$time12} has already passed. Please choose an upcoming time.",
+                'time_24'     => $requestedStart->format('H:i'),
+                'time_12'     => $time12,
+                'end_time_12' => $endTime12,
+                'conflicts'   => [],
+                'suggestions' => $this->suggestNearestAvailableTimes($companyId, $date, $requestedStart, $staffToCheck, $dayBookings, $durationMinutes),
+            ];
+        }
+
+        // 2. Enforce business hours (09:00 AM - 08:00 PM start)
+        $openBound = Carbon::parse($date . ' ' . sprintf('%02d:00:00', self::OPEN_HOUR));
+        $closeBound = Carbon::parse($date . ' ' . sprintf('%02d:00:00', self::CLOSE_HOUR));
+
+        if ($requestedStart->lt($openBound) || $requestedStart->gte($closeBound)) {
+            $referenceStart = $requestedStart->lt($openBound) ? $openBound : $openBound;
+            return [
+                'available'   => false,
+                'reason'      => 'outside_hours',
+                'message'     => "{$time12} is outside our booking hours (09:00 AM – 08:00 PM). Please pick an open time below.",
+                'time_24'     => $requestedStart->format('H:i'),
+                'time_12'     => $time12,
+                'end_time_12' => $endTime12,
+                'conflicts'   => [],
+                'suggestions' => $this->suggestNearestAvailableTimes($companyId, $date, $referenceStart, $staffToCheck, $dayBookings, $durationMinutes),
+            ];
+        }
+
+        // 3. Check if at least one candidate technician is free for [requestedStart, requestedEnd]
+        $bestStaffId = null;
+        $collectedConflicts = collect();
+
+        foreach ($staffToCheck as $staffId) {
+            $conflicts = $this->availabilityService->findConflictsInCollection(
+                $dayBookings,
+                $staffId,
+                $date,
+                $requestedStart,
+                $requestedEnd
+            );
+            if ($conflicts->isEmpty()) {
+                $bestStaffId = $staffId;
+                break;
+            }
+            $collectedConflicts = $collectedConflicts->merge($conflicts);
+        }
+
+        if ($bestStaffId !== null) {
+            $staffName = $specificStaff ? null : User::where('id', $bestStaffId)->value('name');
+            return [
+                'available'   => true,
+                'reason'      => 'ok',
+                'message'     => $staffName
+                    ? "Available! {$time12} – {$endTime12} ({$durationMinutes} mins, {$staffName} is free)"
+                    : "Available! {$time12} – {$endTime12} ({$durationMinutes} mins)",
+                'time_24'     => $requestedStart->format('H:i'),
+                'time_12'     => $time12,
+                'end_time_12' => $endTime12,
+                'duration'    => $durationMinutes,
+                'conflicts'   => [],
+                'suggestions' => [],
+            ];
+        }
+
+        // 4. Format human-readable conflicts & nearest available suggestions
+        $formattedConflicts = $collectedConflicts->map(function ($b) use ($date) {
+            $rawTime = $b->getRawOriginal('due_time') ?: $b->due_time;
+            $start = Carbon::parse($date . ' ' . $rawTime);
+            $dur = (int) ($b->service_time ?: 30);
+            $end = $start->copy()->addMinutes($dur > 0 ? $dur : 30);
+            return [
+                'start_24' => $start->format('H:i'),
+                'start_12' => $start->format('h:i A'),
+                'end_12'   => $end->format('h:i A'),
+                'duration' => $dur > 0 ? $dur : 30,
+            ];
+        })->unique(fn ($c) => $c['start_24'] . '-' . $c['end_12'])->values()->toArray();
+
+        $firstConflict = $formattedConflicts[0] ?? null;
+        $conflictSummary = $firstConflict
+            ? " ({$firstConflict['start_12']} – {$firstConflict['end_12']})"
+            : '';
+
+        return [
+            'available'   => false,
+            'reason'      => 'conflict',
+            'message'     => "{$time12} is not available — it overlaps an existing appointment{$conflictSummary}. Try one of these open times:",
+            'time_24'     => $requestedStart->format('H:i'),
+            'time_12'     => $time12,
+            'end_time_12' => $endTime12,
+            'conflicts'   => $formattedConflicts,
+            'suggestions' => $this->suggestNearestAvailableTimes($companyId, $date, $requestedStart, $staffToCheck, $dayBookings, $durationMinutes),
+        ];
+    }
+
+    /**
+     * Suggest up to 6 nearest open start times, combining exact gap end times & 30-min intervals.
+     */
+    protected function suggestNearestAvailableTimes(
+        int $companyId,
+        string $date,
+        Carbon $requestedStart,
+        array $staffToCheck,
+        $dayBookings,
+        int $durationMinutes,
+        int $limit = 6
+    ): array {
+        $targetDate = Carbon::parse($date)->startOfDay();
+        $today = now()->startOfDay();
+        $now = now();
+        $openBound = Carbon::parse($date . ' ' . sprintf('%02d:00:00', self::OPEN_HOUR));
+        $closeBound = Carbon::parse($date . ' ' . sprintf('%02d:00:00', self::CLOSE_HOUR));
+
+        $candidates = [];
+
+        // Standard 30-minute grid points
+        for ($hour = self::OPEN_HOUR; $hour < self::CLOSE_HOUR; $hour++) {
+            foreach ([0, 30] as $minute) {
+                $t = Carbon::parse($date . ' ' . sprintf('%02d:%02d:00', $hour, $minute));
+                $candidates[$t->format('H:i')] = $t;
+            }
+        }
+
+        // Exact end times of existing bookings so e.g. 10:00-10:45 suggests 10:45 AM right away!
+        foreach ($dayBookings as $b) {
+            $rawTime = $b->getRawOriginal('due_time') ?: $b->due_time;
+            if (empty($rawTime)) {
+                continue;
+            }
+            try {
+                $bStart = Carbon::parse($date . ' ' . $rawTime);
+                $dur = (int) ($b->service_time ?: 30);
+                $bEnd = $bStart->copy()->addMinutes($dur > 0 ? $dur : 30);
+                if ($bEnd->gte($openBound) && $bEnd->lt($closeBound)) {
+                    $candidates[$bEnd->format('H:i')] = $bEnd;
+                }
+            } catch (\Exception $e) {
+                continue;
+            }
+        }
+
+        $available = [];
+        foreach ($candidates as $key => $candStart) {
+            if ($targetDate->equalTo($today) && $candStart->lte($now)) {
+                continue;
+            }
+            if ($candStart->lt($openBound) || $candStart->gte($closeBound)) {
+                continue;
+            }
+            $candEnd = $candStart->copy()->addMinutes($durationMinutes);
+
+            $isFree = false;
+            foreach ($staffToCheck as $staffId) {
+                if ($this->availabilityService->findConflictsInCollection($dayBookings, $staffId, $date, $candStart, $candEnd)->isEmpty()) {
+                    $isFree = true;
+                    break;
+                }
+            }
+
+            if ($isFree) {
+                $diffSeconds = abs($candStart->timestamp - $requestedStart->timestamp);
+                // Prefer same-day after/nearest times slightly ahead of far-past times on tie
+                $afterPenalty = $candStart->lt($requestedStart) ? 1 : 0;
+                $available[] = [
+                    'time_24' => $candStart->format('H:i'),
+                    'time_12' => $candStart->format('h:i A'),
+                    'sort'    => [$diffSeconds, $afterPenalty, $candStart->timestamp],
+                ];
+            }
+        }
+
+        usort($available, fn ($a, $b) => $a['sort'] <=> $b['sort']);
+
+        return array_map(
+            fn ($item) => ['time_24' => $item['time_24'], 'time_12' => $item['time_12']],
+            array_slice($available, 0, $limit)
+        );
+    }
+
+    protected function getActiveStaffIds(int $companyId): array
+    {
+        return User::where('company_id', $companyId)
+            ->where('is_active', 1)
+            ->where('is_deleted', 0)
+            ->pluck('id')
+            ->toArray();
+    }
+
+    protected function getDayBookings(int $companyId, string $date, array $staffIds)
+    {
+        if (empty($staffIds)) {
+            return collect();
+        }
+
+        return ServiceBooking::where('company_id', $companyId)
+            ->whereIn('user_id', $staffIds)
+            ->where('due_date', $date)
+            ->whereNotIn('service_status', [ServiceBooking::STATUS_CANCELLED])
+            ->get(['id', 'user_id', 'due_date', 'due_time', 'service_time']);
     }
 
     /**
@@ -177,16 +407,34 @@ class PublicBookingService
         }
 
         $totalPrice = (float) $services->sum('price');
-        $totalDuration = (int) $services->sum('duration');
+        $totalDuration = (int) $services->sum(fn ($srv) => (int) ($srv->service_time ?: ($srv->duration ?: 30)));
         if ($totalDuration <= 0) {
             $totalDuration = 30;
         }
 
         $dueDate = $data['due_date'];
         $dueTime = Carbon::parse($data['due_time'])->format('H:i:s');
+        $requestedUserId = !empty($data['user_id']) ? (int) $data['user_id'] : null;
+
+        // Validate hours + past time + overlap upfront using the same availability engine
+        $availabilityCheck = $this->checkTimeAvailability(
+            $companyId,
+            $dueDate,
+            $dueTime,
+            $requestedUserId,
+            $totalDuration
+        );
+        if (!$availabilityCheck['available']) {
+            return [
+                'success'     => false,
+                'message'     => $availabilityCheck['message'],
+                'conflicts'   => $availabilityCheck['conflicts'] ?? [],
+                'suggestions' => $availabilityCheck['suggestions'] ?? [],
+            ];
+        }
 
         // 1. Assign Technician
-        $userId = !empty($data['user_id']) ? (int)$data['user_id'] : null;
+        $userId = $requestedUserId;
         if (!$userId) {
             // Find first available technician
             $technicians = User::where('company_id', $companyId)
@@ -213,7 +461,7 @@ class PublicBookingService
             }
         }
 
-        // Verify slot availability
+        // Verify slot availability right before persisting
         $check = $this->availabilityService->checkAvailability(
             $companyId,
             $userId,
@@ -224,8 +472,10 @@ class PublicBookingService
 
         if (!$check['available']) {
             return [
-                'success' => false,
-                'message' => 'The selected time slot is no longer available. Please pick another time.'
+                'success'     => false,
+                'message'     => $availabilityCheck['message'] ?: 'The selected time slot is no longer available. Please pick another time.',
+                'conflicts'   => $availabilityCheck['conflicts'] ?? [],
+                'suggestions' => $availabilityCheck['suggestions'] ?? [],
             ];
         }
 

@@ -55,6 +55,34 @@ class PublicBookingController extends Controller
     }
 
     /**
+     * Real-time availability check for custom public time input with nearest suggestions.
+     */
+    public function checkAvailability(Request $request, string $slug)
+    {
+        $setting = BookingPageSetting::where('slug', $slug)->firstOrFail();
+
+        $validated = $request->validate([
+            'date'     => 'required|date',
+            'time'     => 'required|string|max:20',
+            'user_id'  => 'nullable|integer',
+            'duration' => 'nullable|integer|min:5|max:720',
+        ]);
+
+        $userId   = !empty($validated['user_id']) ? (int) $validated['user_id'] : null;
+        $duration = (int) ($validated['duration'] ?? 30);
+
+        $result = $this->bookingService->checkTimeAvailability(
+            $setting->company_id,
+            $validated['date'],
+            $validated['time'],
+            $userId,
+            $duration
+        );
+
+        return response()->json(array_merge(['success' => true], $result));
+    }
+
+    /**
      * Submit booking from public portal.
      */
     public function submit(Request $request, string $slug)
