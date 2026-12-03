@@ -332,113 +332,68 @@ color:#FFF !important;
 
                 <div class="row">
 
-                    <div class="col-lg-6 our-grid-margin our-map section">
+                    <div class="col-lg-6 our-grid-margin our-map section mb-3">
 
-                        <div class="card our-card" style="background: #b1b1b12e; height: 237px;">
+                        <div class="card our-card h-100" style="background: #b1b1b12e; min-height: 237px; overflow: hidden;">
 
-                        <center><b style="margin-right: 20px;">Customer History</b></center>
+                            <div class="card-body p-3 d-flex flex-column">
+                                <div class="text-center font-weight-bold mb-2">Customer History</div>
 
-
-
-                        <table class="table table-bordered table-responsive">
-
-                            <tr>
-
-                                <th>
-
-                                    Employee Name
-
-                                </th>
-
-                                <th>
-
-                                    Due Date
-
-                                </th>
-
-                                <th>
-
-                                    services
-
-                                </th>
-
-                                <th>
-
-                                    Comment
-
-                                </th>
-
-                                <th>
-
-                                    Price
-
-                                </th>
-
-                            </tr>
-
-                            <?php  foreach($alljobs_customer as $alljobs){ ?>
-
-                                <tr>
-
-                                    <td>
-
-                                    <?php echo $alljobs->user->name; ?>
-
-                                    </td>
-
-                                    <td>
-
-                                    <?php echo $alljobs->due_date ?>
-
-                                    </td>
-
-                                    <td style="max-width: 200px;">
-                                        @php
-                                            $jobServices = $customerjobs_services[$alljobs->id] ?? [];
-                                        @endphp
-                                        @forelse($jobServices as $service)
-                                            @php
-                                                $sName = is_array($service) ? ($service['name'] ?? '') : (is_object($service) ? ($service->name ?? '') : (string)$service);
-                                                $sColor = is_array($service) ? ($service['color'] ?? '#6c757d') : (is_object($service) ? ($service->color ?? $service->service_color ?? '#6c757d') : '#6c757d');
-                                                $isLight = \Illuminate\Support\Str::startsWith($sColor, ['#fff', '#FFF', 'rgb(255']);
-                                            @endphp
-                                            @if(!empty($sName))
-                                                <span class="badge me-1 mb-1 badge-pill"
-                                                    style="background-color: {{ $sColor }}; 
-                                                            color: {{ $isLight ? '#000' : '#fff' }};">
-                                                    {{ $sName }}
-                                                </span>
-                                            @endif
-                                        @empty
-                                            <span class="text-muted fst-italic">No services</span>
-                                        @endforelse
-                                    </td>
-
-                                    <td>
-
-                                    <?php echo $alljobs->comment ?>
-
-                                    </td>
-
-                                    <td>
-
-                                    <?php echo currency_symbol().$alljobs->total_price ?>
-
-                                    </td>
-
-                                </tr>
-
-                                <?php } ?>
-
-
-
-                        </table>
+                                <div class="table-responsive" style="max-height: 260px; overflow-y: auto;">
+                                    <table class="table table-bordered mb-0 bg-white">
+                                        <thead>
+                                            <tr>
+                                                <th>Employee Name</th>
+                                                <th>Due Date</th>
+                                                <th>Services</th>
+                                                <th>Comment</th>
+                                                <th>Price</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            @forelse($alljobs_customer as $alljobs)
+                                                <tr>
+                                                    <td>{{ optional($alljobs->user)->name }}</td>
+                                                    <td>{{ $alljobs->due_date }}</td>
+                                                    <td style="max-width: 200px;">
+                                                        @php
+                                                            $jobServices = $customerjobs_services[$alljobs->id] ?? [];
+                                                        @endphp
+                                                        @forelse($jobServices as $service)
+                                                            @php
+                                                                $sName = is_array($service) ? ($service['name'] ?? '') : (is_object($service) ? ($service->name ?? '') : (string)$service);
+                                                                $sColor = is_array($service) ? ($service['color'] ?? '#6c757d') : (is_object($service) ? ($service->color ?? $service->service_color ?? '#6c757d') : '#6c757d');
+                                                                $isLight = \Illuminate\Support\Str::startsWith($sColor, ['#fff', '#FFF', 'rgb(255']);
+                                                            @endphp
+                                                            @if(!empty($sName))
+                                                                <span class="badge me-1 mb-1 badge-pill"
+                                                                    style="background-color: {{ $sColor }}; 
+                                                                            color: {{ $isLight ? '#000' : '#fff' }};">
+                                                                    {{ $sName }}
+                                                                </span>
+                                                            @endif
+                                                        @empty
+                                                            <span class="text-muted fst-italic">No services</span>
+                                                        @endforelse
+                                                    </td>
+                                                    <td>{{ $alljobs->comment }}</td>
+                                                    <td>{{ currency_symbol() }}{{ $alljobs->total_price }}</td>
+                                                </tr>
+                                            @empty
+                                                <tr>
+                                                    <td colspan="5" class="text-center text-muted">No previous bookings found.</td>
+                                                </tr>
+                                            @endforelse
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
 
                         </div>
 
-                    </div> 
+                    </div>
 
-                    <div class="col-lg-6 col-md-6 our-grid-margin first-two-btns paid-cash-section-desktop paid-cash-section-ipad paid-cash-section-mobile">
+                    <div class="col-lg-6 col-md-6 our-grid-margin mb-3 first-two-btns paid-cash-section-desktop paid-cash-section-ipad paid-cash-section-mobile">
 
                         <div class="card our-card" style="background: #b1b1b112; height: 100%;">
 
@@ -530,18 +485,28 @@ color:#FFF !important;
 
                     {{-- google map if booking is onsite --}}
                     @if($booking_detail['is_home_service'] ?? false)
-                    <div class="col-md-12">
+                    @php
+                        $homeServiceAddress = trim((string)($booking_detail['booking_address'] ?? $booking_detail['book_address'] ?? ''));
+                    @endphp
+                    <div class="col-md-12 mt-2">
                         <div class="card our-card">
 
                             <div class="card-body our-card-body">
 
-                                <h6 class="card-title our-card-title">Home Service Location</h6>
+                                <h6 class="card-title our-card-title">
+                                    Home Service Location
+                                    @if($homeServiceAddress !== '')
+                                        <span class="text-muted font-weight-normal ml-2">
+                                            <i class="fas fa-map-marker-alt text-danger mr-1"></i>{{ $homeServiceAddress }}
+                                        </span>
+                                    @endif
+                                </h6>
 
                                 <div class="job-map-container">
 
                                     <iframe
 
-                                        src="https://maps.google.co.in/maps?q=<?php echo urlencode($booking_detail['booking_address'] ?? $booking_detail['book_address'] ?? ''); ?>&output=embed"
+                                        src="https://maps.google.co.in/maps?q=<?php echo urlencode($homeServiceAddress); ?>&output=embed"
 
                                         height="150"
 

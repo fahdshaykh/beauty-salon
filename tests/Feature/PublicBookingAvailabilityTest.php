@@ -310,5 +310,35 @@ class PublicBookingAvailabilityTest extends TestCase
         $internalForm->assertStatus(200);
         $internalForm->assertSee('id="booking_address"', false);
         $internalForm->assertSee('maps.googleapis.com/maps/api/js?key=test-google-key', false);
+
+        // 4. Job detail view shows readable home service address in title & bounded Customer History wrapper
+        $customer = Customer::create([
+            'company_id'    => $company->id,
+            'first_name'    => 'Map',
+            'last_name'     => 'Viewer',
+            'primary_phone' => '5556667777',
+            'is_active'     => 1,
+            'is_deleted'    => 0,
+        ]);
+
+        $homeBooking = ServiceBooking::create([
+            'company_id'      => $company->id,
+            'customer_id'     => $customer->id,
+            'user_id'         => $tech1->id,
+            'invoice'         => 10,
+            'due_date'        => now()->format('Y-m-d'),
+            'due_time'        => '13:00:00',
+            'service_time'    => 30,
+            'total_price'     => 80,
+            'service_status'  => ServiceBooking::STATUS_BOOKED,
+            'is_home_service' => true,
+            'booking_address' => '742 Evergreen Terrace, Springfield',
+        ]);
+
+        $jobDetailRes = $this->actingAs($tech1)->get(route('service-bookings.job_detail', $homeBooking->id));
+        $jobDetailRes->assertStatus(200);
+        $jobDetailRes->assertSee('Home Service Location');
+        $jobDetailRes->assertSee('742 Evergreen Terrace, Springfield');
+        $jobDetailRes->assertSee('max-height: 260px; overflow-y: auto;', false);
     }
 }
