@@ -57,6 +57,36 @@
         </div>
     </div>
 
+
+    <!-- 3. Pay Later (Pay After Service Done) Card -->
+    <div class="card mb-4 border-0 shadow-sm" style="border-radius: 14px;">
+        <div class="card-header bg-white py-3 border-bottom d-flex justify-content-between align-items-center">
+            <div class="d-flex align-items-center">
+                <div class="mr-2" style="width: 36px; height: 36px; border-radius: 8px; background: rgba(16, 185, 129, 0.12); display: flex; align-items: center; justify-content: center;">
+                    <i class="fas fa-hand-holding-usd fa-lg text-success"></i>
+                </div>
+                <div>
+                    <h6 class="font-weight-bold mb-0 text-dark">Pay Later (Pay After Service Done)</h6>
+                    <small class="text-muted">Allow customers to confirm their online booking now and pay at the venue after service completion</small>
+                </div>
+            </div>
+            <label class="switch mb-0">
+                <input type="checkbox" name="is_pay_later_enabled" id="is_pay_later_enabled" value="1" {{ ($paymentSettings->is_pay_later_enabled ?? false) ? 'checked' : '' }}>
+                <span class="slider round"></span>
+            </label>
+        </div>
+        <div class="card-body p-4">
+            <div id="pay-later-enabled-info" class="alert alert-success border-0 mb-0 small" style="border-radius: 10px; {{ ($paymentSettings->is_pay_later_enabled ?? false) ? '' : 'display:none;' }}">
+                <i class="fas fa-check-circle mr-1"></i>
+                <strong>Enabled:</strong> Customers will see a <strong>Pay Later</strong> option on the public payment checkout page so they can confirm their booking and pay after the service is done.
+            </div>
+            <div id="pay-later-disabled-placeholder" class="text-muted small" style="{{ ($paymentSettings->is_pay_later_enabled ?? false) ? 'display:none;' : '' }}">
+                <i class="fas fa-info-circle mr-1"></i>
+                Pay Later is currently disabled. Toggle the switch above and save to allow customers to select Pay Later at checkout.
+            </div>
+        </div>
+    </div>
+
     <!-- Gateways Configuration Form -->
     <form id="bookingPaymentSettingsForm" action="{{ route('booking_payment_settings.update') }}" method="POST">
         @csrf
@@ -235,34 +265,7 @@
             </div>
         </div>
 
-        <!-- 3. Pay Later (Pay After Service Done) Card -->
-        <div class="card mb-4 border-0 shadow-sm" style="border-radius: 14px;">
-            <div class="card-header bg-white py-3 border-bottom d-flex justify-content-between align-items-center">
-                <div class="d-flex align-items-center">
-                    <div class="mr-2" style="width: 36px; height: 36px; border-radius: 8px; background: rgba(16, 185, 129, 0.12); display: flex; align-items: center; justify-content: center;">
-                        <i class="fas fa-hand-holding-usd fa-lg text-success"></i>
-                    </div>
-                    <div>
-                        <h6 class="font-weight-bold mb-0 text-dark">Pay Later (Pay After Service Done)</h6>
-                        <small class="text-muted">Allow customers to confirm their online booking now and pay at the venue after service completion</small>
-                    </div>
-                </div>
-                <label class="switch mb-0">
-                    <input type="checkbox" name="is_pay_later_enabled" id="is_pay_later_enabled" value="1" {{ ($paymentSettings->is_pay_later_enabled ?? false) ? 'checked' : '' }}>
-                    <span class="slider round"></span>
-                </label>
-            </div>
-            <div class="card-body p-4">
-                <div id="pay-later-enabled-info" class="alert alert-success border-0 mb-0 small" style="border-radius: 10px; {{ ($paymentSettings->is_pay_later_enabled ?? false) ? '' : 'display:none;' }}">
-                    <i class="fas fa-check-circle mr-1"></i>
-                    <strong>Enabled:</strong> Customers will see a <strong>Pay Later</strong> option on the public payment checkout page so they can confirm their booking and pay after the service is done.
-                </div>
-                <div id="pay-later-disabled-placeholder" class="text-muted small" style="{{ ($paymentSettings->is_pay_later_enabled ?? false) ? 'display:none;' : '' }}">
-                    <i class="fas fa-info-circle mr-1"></i>
-                    Pay Later is currently disabled. Toggle the switch above and save to allow customers to select Pay Later at checkout.
-                </div>
-            </div>
-        </div>
+        
 
         <!-- Submit Button Card -->
         <div class="card border-0 shadow-sm" style="border-radius: 14px;">
@@ -359,14 +362,49 @@
         }
     });
 
-    $('#is_pay_later_enabled').on('change', function() {
-        if ($(this).is(':checked')) {
+    function updatePayLaterPlaceholder(isChecked) {
+        if (isChecked) {
             $('#pay-later-enabled-info').slideDown(150);
             $('#pay-later-disabled-placeholder').hide();
         } else {
             $('#pay-later-enabled-info').slideUp(150);
             $('#pay-later-disabled-placeholder').show();
         }
+    }
+
+    $('#is_pay_later_enabled').on('change', function() {
+        var $checkbox = $(this);
+        var isChecked = $checkbox.is(':checked');
+        var status = isChecked ? 1 : 0;
+
+        updatePayLaterPlaceholder(isChecked);
+
+        $.ajax({
+            url: "{{ route('booking_payment_settings.toggle_status') }}",
+            type: "POST",
+            data: {
+                _token: "{{ csrf_token() }}",
+                is_pay_later_enabled: status
+            },
+            success: function(res) {
+                var savedState = !!res.is_pay_later_enabled;
+                $checkbox.prop('checked', savedState);
+                updatePayLaterPlaceholder(savedState);
+                if (typeof showSuccessToast === 'function') {
+                    showSuccessToast(res.success);
+                }
+            },
+            error: function() {
+                var reverted = !isChecked;
+                $checkbox.prop('checked', reverted);
+                updatePayLaterPlaceholder(reverted);
+                if (typeof showDangerToast === 'function') {
+                    showDangerToast('Failed to update Pay Later status');
+                } else {
+                    alert('Failed to update Pay Later status');
+                }
+            }
+        });
     });
 
     $('#bookingPaymentSettingsForm').on('submit', function(e) {

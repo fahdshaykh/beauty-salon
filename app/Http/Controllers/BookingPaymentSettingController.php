@@ -58,10 +58,10 @@ class BookingPaymentSettingController extends Controller
             'paypal_app_id'          => 'nullable|string|max:255',
         ]);
 
-        $validated['is_enabled']           = $request->has('is_enabled') ? 1 : 0;
-        $validated['is_stripe_enabled']    = $request->has('is_stripe_enabled') ? 1 : 0;
-        $validated['is_paypal_enabled']    = $request->has('is_paypal_enabled') ? 1 : 0;
-        $validated['is_pay_later_enabled'] = $request->has('is_pay_later_enabled') ? 1 : 0;
+        $validated['is_enabled']           = $request->boolean('is_enabled') ? 1 : 0;
+        $validated['is_stripe_enabled']    = $request->boolean('is_stripe_enabled') ? 1 : 0;
+        $validated['is_paypal_enabled']    = $request->boolean('is_paypal_enabled') ? 1 : 0;
+        $validated['is_pay_later_enabled'] = $request->boolean('is_pay_later_enabled') ? 1 : 0;
 
         PaymentSetting::updateOrCreate(
             ['company_id' => $companyId],
@@ -76,14 +76,28 @@ class BookingPaymentSettingController extends Controller
     }
 
     /**
-     * Fast AJAX toggle for the master enable/disable switch.
+     * Fast AJAX toggle for the master enable/disable switch or Pay Later switch.
      */
     public function toggleStatus(Request $request)
     {
         $companyId = auth()->user()->company_id;
-        $status = $request->input('is_enabled') ? 1 : 0;
+        $setting   = PaymentSetting::firstOrCreate(['company_id' => $companyId]);
 
-        $setting = PaymentSetting::firstOrCreate(['company_id' => $companyId]);
+        if ($request->has('is_pay_later_enabled')) {
+            $status = $request->boolean('is_pay_later_enabled') ? 1 : 0;
+            $setting->update(['is_pay_later_enabled' => $status]);
+
+            $msg = $status
+                ? 'Pay Later is now ENABLED for public online bookings.'
+                : 'Pay Later is now DISABLED for public online bookings.';
+
+            return response()->json([
+                'success'              => $msg,
+                'is_pay_later_enabled' => (bool) $status,
+            ]);
+        }
+
+        $status = $request->boolean('is_enabled') ? 1 : 0;
         $setting->update(['is_enabled' => $status]);
 
         $msg = $status

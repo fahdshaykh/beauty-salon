@@ -577,5 +577,31 @@ class OnlineBookingStatusTest extends TestCase
         $bookingsIndex = $this->actingAs($user)->get(route('service-bookings.index'));
         $bookingsIndex->assertStatus(200);
         $bookingsIndex->assertSee('Pay Later');
+
+        // 5. Instant toggle endpoint enables & disables is_pay_later_enabled in DB
+        $toggleOff = $this->actingAs($user)->postJson(route('booking_payment_settings.toggle_status'), [
+            'is_pay_later_enabled' => 0,
+        ]);
+        $toggleOff->assertStatus(200)->assertJson(['is_pay_later_enabled' => false]);
+        $this->assertFalse($setting->fresh()->is_pay_later_enabled);
+
+        $toggleOn = $this->actingAs($user)->postJson(route('booking_payment_settings.toggle_status'), [
+            'is_pay_later_enabled' => 1,
+        ]);
+        $toggleOn->assertStatus(200)->assertJson(['is_pay_later_enabled' => true]);
+        $this->assertTrue($setting->fresh()->is_pay_later_enabled);
+
+        // 6. Submitting form with is_enabled=0 respects '0' instead of treating presence as true
+        $disableMaster = $this->actingAs($user)->postJson(route('booking_payment_settings.update'), [
+            'is_enabled'            => '0',
+            'advance_payment_type'  => 'percentage',
+            'advance_payment_value' => 20,
+            'currency'              => 'USD',
+            'stripe_mode'           => 'sandbox',
+            'paypal_mode'           => 'sandbox',
+        ]);
+        $disableMaster->assertStatus(200);
+        $this->assertFalse($setting->fresh()->is_enabled);
+        $this->assertFalse($setting->fresh()->is_pay_later_enabled);
     }
 }
