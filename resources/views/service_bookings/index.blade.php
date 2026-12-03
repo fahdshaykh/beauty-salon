@@ -273,8 +273,8 @@
                                     <label for="status" class="form-label">Status</label>
                                     <select name="status" id="status" class="js-example-basic-single w-100">
                                         <option value="">All Statuses</option>
-                                        @foreach(['1' => 'Booked', '2' => 'In-Progress', '3' => 'Completed', '4' => 'Cancel'] as $key => $label)
-                                            <option value="{{ $key }}" {{ request('status') == $key ? 'selected' : '' }}>
+                                        @foreach(\App\ServiceBooking::filterStatuses() as $key => $label)
+                                            <option value="{{ $key }}" {{ (string) request('status') === (string) $key ? 'selected' : '' }}>
                                                 {{ $label }}
                                             </option>
                                         @endforeach
@@ -313,10 +313,10 @@
 
                 <h4 class="card-title"></h4>
 
-                <!-- Pagination Dropdown -->
-                <div class="row">
+                <!-- Pagination Dropdown & Quick Status Filters -->
+                <div class="row align-items-center mb-2">
                     <div class="col-md-3">
-                        <div class="pagination-dropdown">
+                        <div class="pagination-dropdown mb-0">
                             <form class="form-inline">
                                 <div class="form-group">
                                     <label for="rows">Records:&nbsp;</label>
@@ -332,6 +332,8 @@
                             </form>
                         </div>
                     </div>
+
+                    
                 </div>
 
                 <div class="row">
@@ -434,12 +436,7 @@
 
                                         <td style="width: 10%;">
                                             @php
-                                                $statuses = [
-                                                    1 => 'Booked',
-                                                    2 => 'In-Progress',
-                                                    3 => 'Completed',
-                                                    4 => 'Cancel'
-                                                ];
+                                                $statuses = \App\ServiceBooking::rowStatuses(!empty($book['is_online_booking']));
 
                                                 $currentStatus = $book['service_status'];
                                                 $isFinal       = in_array($currentStatus, [3, 4]);   // Completed or Cancel
@@ -459,8 +456,7 @@
                                                             data-payment_status="{{ $book['payment_status'] ?? 'unpaid' }}"
                                                             data-invoice="{{ $book['invoice'] }}"
                                                             data-customer="{{ $book['customer_name'] }}"
-                                                            onchange="changeLevel(this);"
-                                                            @if($currentStatus == 5) disabled @endif>
+                                                            onchange="changeLevel(this);">
                                                         @foreach($statuses as $key => $label)
                                                             <option value="{{ $key }}" {{ $key == $currentStatus ? 'selected' : '' }}>
                                                                 {{ $label }}
@@ -485,8 +481,7 @@
                                                             data-payment_status="{{ $book['payment_status'] ?? 'unpaid' }}"
                                                             data-invoice="{{ $book['invoice'] }}"
                                                             data-customer="{{ $book['customer_name'] }}"
-                                                            onchange="changeLevel(this);"
-                                                            @if($currentStatus == 5) disabled @endif>
+                                                            onchange="changeLevel(this);">
                                                         @foreach($statuses as $key => $label)
                                                             <option value="{{ $key }}" {{ $key == $currentStatus ? 'selected' : '' }}>
                                                                 {{ $label }}
@@ -512,6 +507,22 @@
                                                     </span>
                                                 </div>
                                             @endif
+
+                                            <div class="mt-1 service-mode-badge">
+                                                @if(!empty($book['is_home_service']))
+                                                    <span class="badge text-warning border border-warning"
+                                                          style="font-size: 11px; padding: 2px 7px; border-radius: 12px; background: rgba(255, 193, 7, 0.12);"
+                                                          title="{{ $book['booking_address'] ?? 'Home / On-Site Service' }}">
+                                                        <i class="fas fa-home mr-1"></i> Home Service
+                                                    </span>
+                                                @else
+                                                    <span class="badge"
+                                                          style="font-size: 11px; padding: 2px 7px; border-radius: 12px; color: #1e293b; background: #f1f5f9; border: 1px solid #64748b;"
+                                                          title="At Facility / Office / Shop">
+                                                        <i class="fas fa-store mr-1"></i> At Shop / Office
+                                                    </span>
+                                                @endif
+                                            </div>
                                         </td>
                                         
 
@@ -977,8 +988,8 @@ $(document).ready(function () {
                 delete originalStatus[bookingId];
 
                 // If status changed away from In-Progress (2), clear overdue styles and alerts
+                const $row = $select.closest('tr');
                 if (status != 2) {
-                    const $row = $select.closest('tr');
                     $row.removeClass('booking-row-overdue');
                     $select.removeClass('border-danger text-danger font-weight-bold');
                     $row.find('.badge-overdue-container, .in-service-badge').remove();

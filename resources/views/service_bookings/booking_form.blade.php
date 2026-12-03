@@ -796,7 +796,9 @@ $(document).ready(function() {
             }).join(' ');
 
             let statusBadge = '';
-            if (booking.service_status == 1) {
+            if (booking.is_online_booking && booking.service_status == 1) {
+                statusBadge = '<span class="badge badge-dark">Online Booking</span>';
+            } else if (booking.service_status == 1) {
                 statusBadge = '<span class="badge badge-info">Booked</span>';
             } else if (booking.service_status == 2) {
                 statusBadge = '<span class="badge badge-warning">In-Progress</span>';

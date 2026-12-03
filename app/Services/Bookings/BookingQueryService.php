@@ -9,21 +9,30 @@ use Carbon\Carbon;
 class BookingQueryService
 {
     /**
-     * Build the filtered bookings query.
+     * Build the filtered bookings query (index-optimized).
      */
     public function buildQuery(int $companyId, Request $request, ?int $scopedUserId = null)
     {
-        $query = ServiceBooking::with(['customer', 'user', 'services', 'bookingdetail.service', 'payments'])
+        $query = ServiceBooking::with([
+                'customer:id,first_name,last_name,primary_phone,secondary_phone,address,zip',
+                'user:id,name',
+                'services',
+            ])
+            ->withCount('payments')
             ->where('company_id', $companyId);
 
         if ($scopedUserId !== null) {
             $query->where('user_id', $scopedUserId);
         }
 
-        // Apply service filter
+        // Apply service filter using indexed EXISTS subquery
         if ($request->filled('service_id')) {
-            $query->whereHas('bookingdetail', function ($q) use ($request) {
-                $q->where('service_id', $request->input('service_id'));
+            $serviceId = $request->input('service_id');
+            $query->whereExists(function ($sub) use ($serviceId) {
+                $sub->selectRaw('1')
+                    ->from('booking_details')
+                    ->whereColumn('booking_details.booking_id', 'service_bookings.id')
+                    ->where('booking_details.service_id', $serviceId);
             });
         }
 
@@ -32,12 +41,12 @@ class BookingQueryService
             $query->where('user_id', $request->input('user_id'));
         }
 
-        // Apply date range filter
+        // Apply index-friendly date range filter (avoids DATE() function on indexed column)
         if ($request->filled('start_date')) {
-            $query->whereDate('due_date', '>=', $request->input('start_date'));
+            $query->where('due_date', '>=', Carbon::parse($request->input('start_date'))->format('Y-m-d'));
         }
         if ($request->filled('end_date')) {
-            $query->whereDate('due_date', '<=', $request->input('end_date'));
+            $query->where('due_date', '<=', Carbon::parse($request->input('end_date'))->format('Y-m-d'));
         }
 
         // Apply customer name or phone search filter
@@ -61,9 +70,27 @@ class BookingQueryService
             });
         }
 
-        // Apply status filter
+        // Apply status / online-booking filter
         if ($request->filled('status')) {
-            $query->where('service_status', $request->input('status'));
+            $status = (string) $request->input('status');
+            if ($status === 'online' || $status === '5') {
+                $query->where('is_online_booking', 1);
+            } elseif ($status === '1') {
+                $query->where('service_status', 1)
+                      ->where('is_online_booking', 0);
+            } else {
+                $query->where('service_status', $status);
+            }
+        }
+
+        // Apply optional booking_source filter ('online' | 'manual')
+        if ($request->filled('booking_source')) {
+            $source = $request->input('booking_source');
+            if ($source === 'online') {
+                $query->where('is_online_booking', 1);
+            } elseif ($source === 'manual') {
+                $query->where('is_online_booking', 0);
+            }
         }
 
         // Apply invoice filter
@@ -83,6 +110,35 @@ class BookingQueryService
         }
 
         return $query->orderBy('created_at', 'desc');
+    }
+
+    /**
+     * Compute single-query status & online-booking counts for quick-filter pills.
+     */
+    public function getStatusCounts(int $companyId, ?int $scopedUserId = null): array
+    {
+        $query = ServiceBooking::where('company_id', $companyId);
+        if ($scopedUserId !== null) {
+            $query->where('user_id', $scopedUserId);
+        }
+
+        $row = $query->selectRaw("
+            COUNT(*) as total,
+            SUM(CASE WHEN is_online_booking = 1 THEN 1 ELSE 0 END) as online_total,
+            SUM(CASE WHEN service_status = 1 AND is_online_booking = 0 THEN 1 ELSE 0 END) as booked_total,
+            SUM(CASE WHEN service_status = 2 THEN 1 ELSE 0 END) as in_progress_total,
+            SUM(CASE WHEN service_status = 3 THEN 1 ELSE 0 END) as completed_total,
+            SUM(CASE WHEN service_status = 4 THEN 1 ELSE 0 END) as cancelled_total
+        ")->first();
+
+        return [
+            'all'         => (int) ($row->total ?? 0),
+            'online'      => (int) ($row->online_total ?? 0),
+            '1'           => (int) ($row->booked_total ?? 0),
+            '2'           => (int) ($row->in_progress_total ?? 0),
+            '3'           => (int) ($row->completed_total ?? 0),
+            '4'           => (int) ($row->cancelled_total ?? 0),
+        ];
     }
 
     /**
@@ -192,11 +248,14 @@ class BookingQueryService
                 'amount_pending'   => $amountPending,
                 'payment_status'   => $paymentStatus,
                 'payment_method'   => $value->payment_instrument,
-                'payments_count'   => $value->relationLoaded('payments') ? $value->payments->count() : 0,
+                'payments_count'   => (int) ($value->payments_count ?? ($value->relationLoaded('payments') ? $value->payments->count() : 0)),
                 'due_date'         => $value->due_date,
                 'due_time'         => $value->due_time,
                 'service_time'     => $value->service_time,
                 'service_status'   => $value->service_status,
+                'is_online_booking'=> (bool) ($value->is_online_booking ?? false),
+                'is_home_service'  => (int) ($value->is_home_service ?? 0),
+                'booking_address'  => $value->booking_address,
                 'services'         => $servicesWithColor,
                 'payment_days'     => $value->payment_days,
                 'is_overdue'       => $isOverdue,

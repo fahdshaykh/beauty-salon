@@ -126,17 +126,26 @@
                       <select class="form-control js-example-basic-single w-100" name="status_id" id="status_id" style="width: 100%;">
                         <option value="no" {{ old('status_id', request('status_id')) == 'no' ? 'selected' : '' }}>All Statuses</option>
                         <option value="1" {{ old('status_id', request('status_id')) == '1' ? 'selected' : '' }}>Booked</option>
+                        <option value="online" {{ old('status_id', request('status_id')) == 'online' ? 'selected' : '' }}>Online Booking</option>
                         <option value="2" {{ old('status_id', request('status_id')) == '2' ? 'selected' : '' }}>In-Progress</option>
                         <option value="3" {{ old('status_id', request('status_id')) == '3' ? 'selected' : '' }}>Completed</option>
                         <option value="4" {{ old('status_id', request('status_id')) == '4' ? 'selected' : '' }}>Cancelled</option>
                       </select>
                     </div>
 
+                    {{-- <div class="col-12 col-sm-6 col-md-3 mb-3">
+                      <select class="form-control js-example-basic-single w-100" name="booking_source" id="booking_source" style="width: 100%;">
+                        <option value="no" {{ old('booking_source', request('booking_source')) == 'no' ? 'selected' : '' }}>All Booking Sources</option>
+                        <option value="online" {{ old('booking_source', request('booking_source')) == 'online' ? 'selected' : '' }}>Online Booking Only</option>
+                        <option value="manual" {{ old('booking_source', request('booking_source')) == 'manual' ? 'selected' : '' }}>Company / In-House Only</option>
+                      </select>
+                    </div> --}}
+
                     <div class="col-12 col-sm-6 col-md-3 mb-3">
                       <select class="form-control js-example-basic-single w-100" name="payment_instrument" id="payment_instrument" style="width: 100%;">
                         <option value="no" {{ old('payment_instrument', request('payment_instrument')) == 'no' ? 'selected' : '' }}>All Payment Methods</option>
                         <option value="cash" {{ old('payment_instrument', request('payment_instrument')) == 'cash' ? 'selected' : '' }}>Cash</option>
-                        <option value="paypal" {{ old('payment_instrument', request('payment_instrument')) == 'paypal' ? 'selected' : '' }}>PayPal</option>
+                        <option value="paypal" {{ old('payment_instrument', request('payment_instrument')) == 'paypal' ? 'selected' : '' }}>PayPa</option>
                       </select>
                     </div>
 

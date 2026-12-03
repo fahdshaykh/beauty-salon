@@ -7,8 +7,45 @@ use Carbon\Carbon;
 
 class ServiceBooking extends Model
 {
+    public const STATUS_BOOKED = 1;
+    public const STATUS_IN_PROGRESS = 2;
+    public const STATUS_COMPLETED = 3;
+    public const STATUS_CANCELLED = 4;
+
     protected $guarded = [];
 
+    protected $casts = [
+        'is_online_booking' => 'boolean',
+        'is_home_service'   => 'boolean',
+    ];
+
+    /**
+     * Status options for a booking row's status dropdown.
+     * Shows "Online Booking" instead of "Booked" when the booking came from the public page.
+     */
+    public static function rowStatuses(bool $isOnlineBooking = false): array
+    {
+        return [
+            self::STATUS_BOOKED      => $isOnlineBooking ? 'Online Booking' : 'Booked',
+            self::STATUS_IN_PROGRESS => 'In-Progress',
+            self::STATUS_COMPLETED   => 'Completed',
+            self::STATUS_CANCELLED   => 'Cancel',
+        ];
+    }
+
+    /**
+     * Filter dropdown status options (used in Service Bookings & Reports).
+     */
+    public static function filterStatuses(): array
+    {
+        return [
+            (string) self::STATUS_BOOKED      => 'Booked',
+            'online'                          => 'Online Booking',
+            (string) self::STATUS_IN_PROGRESS => 'In-Progress',
+            (string) self::STATUS_COMPLETED   => 'Completed',
+            (string) self::STATUS_CANCELLED   => 'Cancel',
+        ];
+    }
 
     public function getDueTimeAttribute($value)
     {

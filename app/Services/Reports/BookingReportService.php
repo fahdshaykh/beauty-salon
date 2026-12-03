@@ -46,24 +46,49 @@ class BookingReportService
                 'services'
             ]);
 
-        // Date range filtering
+        // Index-friendly date range filtering (avoids DATE() wrapper on indexed due_date)
         if ($startDate && $endDate) {
             if ($dateColumn === 'created_at') {
                 $query->whereBetween('created_at', [$startDate . ' 00:00:00', $endDate . ' 23:59:59']);
             } else {
-                $query->whereDate('due_date', '>=', $startDate)
-                      ->whereDate('due_date', '<=', $endDate);
+                $query->where('due_date', '>=', $startDate)
+                      ->where('due_date', '<=', $endDate);
             }
         } elseif ($startDate) {
-            $query->whereDate($dateColumn, '>=', $startDate);
+            if ($dateColumn === 'created_at') {
+                $query->where('created_at', '>=', $startDate . ' 00:00:00');
+            } else {
+                $query->where($dateColumn, '>=', $startDate);
+            }
         } elseif ($endDate) {
-            $query->whereDate($dateColumn, '<=', $endDate);
+            if ($dateColumn === 'created_at') {
+                $query->where('created_at', '<=', $endDate . ' 23:59:59');
+            } else {
+                $query->where($dateColumn, '<=', $endDate);
+            }
         }
 
-        // Status filter (ignores 'no', 'no_status', empty)
+        // Status / Online-booking filter (ignores 'no', 'no_status', '0', empty)
         $statusId = $filters['status_id'] ?? null;
-        if (!empty($statusId) && !in_array($statusId, ['no', 'no_status', '0'], true)) {
-            $query->where('service_status', $statusId);
+        if (!empty($statusId) && !in_array((string) $statusId, ['no', 'no_status', '0'], true)) {
+            if ((string) $statusId === 'online' || (string) $statusId === '5') {
+                $query->where('is_online_booking', 1);
+            } elseif ((string) $statusId === '1') {
+                $query->where('service_status', 1)
+                      ->where('is_online_booking', 0);
+            } else {
+                $query->where('service_status', $statusId);
+            }
+        }
+
+        // Optional booking source filter ('online' | 'manual')
+        $bookingSource = $filters['booking_source'] ?? null;
+        if (!empty($bookingSource) && !in_array((string) $bookingSource, ['no', 'all'], true)) {
+            if ($bookingSource === 'online') {
+                $query->where('is_online_booking', 1);
+            } elseif ($bookingSource === 'manual') {
+                $query->where('is_online_booking', 0);
+            }
         }
 
         // Payment instrument filter (ignores 'no', 'no_payment', empty)
@@ -169,9 +194,10 @@ class BookingReportService
                 'total_price'     => $firstBooking->total_price,
                 'payment_type'    => $firstBooking->payment_instrument,
                 'due_date'        => $firstBooking->due_date,
-                'address'         => $address,
-                'booking_status'  => $firstBooking->service_status,
-                'services'        => $servicesList,
+                'address'           => $address,
+                'booking_status'    => $firstBooking->service_status,
+                'is_online_booking' => (bool) ($firstBooking->is_online_booking ?? false),
+                'services'          => $servicesList,
             ];
 
             // Blade views expect numeric index 0 = services, 1 = start_date, 2 = end_date
@@ -209,7 +235,6 @@ class BookingReportService
             2 => 'In-Progress',
             3 => 'Completed',
             4 => 'Cancel',
-            5 => 'Survey',
         ];
 
         $callback = function () use ($query, $statusMap) {
@@ -223,6 +248,7 @@ class BookingReportService
                 'Due Date',
                 'Due Time',
                 'Status',
+                'Booking Source',
                 'Payment Method',
             ]);
 
@@ -246,6 +272,11 @@ class BookingReportService
                     }
                     $servicesString = implode(', ', array_unique($serviceNames));
 
+                    $isOnline = (bool) ($booking->is_online_booking ?? false);
+                    $statusLabel = ($isOnline && (int) $booking->service_status === 1)
+                        ? 'Online Booking'
+                        : ($statusMap[$booking->service_status] ?? $booking->service_status);
+
                     fputcsv($handle, [
                         $customerName,
                         $userName,
@@ -253,7 +284,8 @@ class BookingReportService
                         $booking->total_price,
                         $booking->due_date,
                         $booking->due_time,
-                        $statusMap[$booking->service_status] ?? $booking->service_status,
+                        $statusLabel,
+                        $isOnline ? 'Online Booking' : 'Company',
                         $booking->payment_instrument,
                     ]);
                 }
@@ -347,6 +379,7 @@ class BookingReportService
                 'due_time'            => $value->due_time,
                 'service_time'        => $value->service_time,
                 'service_status'      => $value->service_status,
+                'is_online_booking'   => (bool) ($value->is_online_booking ?? false),
                 'services'            => $servicesString,
                 'services_with_color' => $servicesList,
                 'payment_instrument'  => $value->payment_instrument,
@@ -411,7 +444,8 @@ class BookingReportService
                 '1' => 'Booked',
                 '2' => 'In Progress',
                 '3' => 'Completed',
-                '4' => 'Canceled'
+                '4' => 'Canceled',
+                '5' => 'Online Booking',
             ];
 
             foreach ($bookings as $value) {

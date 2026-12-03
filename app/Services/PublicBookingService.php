@@ -264,9 +264,10 @@ class PublicBookingService
                 'due_time'        => $dueTime,
                 'service_time'    => $totalDuration,
                 'total_price'     => $totalPrice,
-                'comment'         => $data['notes'] ?? 'Public Online Booking',
-                'service_status'  => 0, // 0 = Pending/Confirmed based on review
-                'is_home_service' => $isHomeService,
+                'comment'           => $data['notes'] ?? 'Public Online Booking',
+                'service_status'    => ServiceBooking::STATUS_BOOKED,
+                'is_online_booking' => true,
+                'is_home_service'   => $isHomeService,
                 'booking_address' => $bookingAddress,
             ]);
 

@@ -219,13 +219,13 @@
 
                                             <?php $status = array('1' => 'Booked', '2' => 'In-Progress', '3' => 'Completed', '4' => 'Cancel'); ?>
 
-                                            <?php $badges = array('1' => 'badge badge-info', '2' => 'In-Progress', '3' => 'badge badge-success', 'badge badge-warning' => 'badge badge-danger'); ?>
+                                            <?php $badges = array('1' => 'badge badge-info', '2' => 'badge badge-warning', '3' => 'badge badge-success', '4' => 'badge badge-danger'); ?>
 
-                                            @foreach($status as $statusKey => $check)
-
-                                            <label class="@if($book['service_status'] == 1) badge badge-info @endif @if($book['service_status'] == 2) badge badge-warning @endif @if($book['service_status'] == 3) badge badge-success @endif @if($book['service_status'] == 4) badge badge-danger @endif">@if($statusKey == $book['service_status']) {{$check}} @endif</label>
-
-                                            @endforeach
+                                            @if(!empty($book['is_online_booking']) && (string) $book['service_status'] === '1')
+                                                <label class="badge badge-dark">Online Booking</label>
+                                            @else
+                                                <label class="{{ $badges[$book['service_status']] ?? 'badge badge-secondary' }}">{{ $status[$book['service_status']] ?? 'Unknown' }}</label>
+                                            @endif
 
                                         </td>
 

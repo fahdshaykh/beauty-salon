@@ -48,12 +48,13 @@ class ServiceBookingController extends Controller
 
         $bookings = $this->queryService->buildQuery($companyId, $request, $scopedUserId)->paginate($rows)->withQueryString();
         $data_array = $this->queryService->formatBookingsForIndex($bookings);
+        $statusCounts = $this->queryService->getStatusCounts($companyId, $scopedUserId);
 
-        $services = Services::where('company_id', $companyId)->where('is_active', 1)->get();
-        $users    = User::where('company_id', $companyId)->where('is_active', 1)->get();
+        $services = Services::where('company_id', $companyId)->where('is_active', 1)->get(['id', 'name']);
+        $users    = User::where('company_id', $companyId)->where('is_active', 1)->get(['id', 'name']);
         $payment_methods = PaymentMethod::where('is_active', 1)->get();
 
-        return view('service_bookings.index', compact('data_array', 'bookings', 'rows', 'services', 'users', 'payment_methods'));
+        return view('service_bookings.index', compact('data_array', 'bookings', 'rows', 'services', 'users', 'payment_methods', 'statusCounts'));
     }
 
     public function create($date = null)
@@ -373,8 +374,14 @@ class ServiceBookingController extends Controller
             $query->where('user_id', $userId);
         }
 
-        if ($status != 0) {
-            $query->where('service_status', $status);
+        if ($status === 'online' || $status === '5') {
+            $query->where('is_online_booking', 1);
+        } elseif ($status != 0) {
+            if ((string) $status === '1') {
+                $query->where('service_status', 1)->where('is_online_booking', 0);
+            } else {
+                $query->where('service_status', $status);
+            }
         }
 
         if ($request->filled('start_date') && $request->filled('end_date')) {
@@ -403,8 +410,9 @@ class ServiceBookingController extends Controller
                 'due_date'         => $value->due_date,
                 'due_time'         => $value->due_time,
                 'service_time'     => $value->service_time,
-                'service_status'   => $value->service_status,
-                'service_color'    => $serviceColor,
+                'service_status'    => $value->service_status,
+                'is_online_booking' => (bool) ($value->is_online_booking ?? false),
+                'service_color'     => $serviceColor,
                 'services'         => $services,
                 'comment'          => $value->comment,
             ];
@@ -444,8 +452,9 @@ class ServiceBookingController extends Controller
                 'due_date'         => $value->due_date,
                 'due_time'         => $value->due_time,
                 'service_time'     => $value->service_time,
-                'service_status'   => $value->service_status,
-                'service_color'    => $serviceColor,
+                'service_status'    => $value->service_status,
+                'is_online_booking' => (bool) ($value->is_online_booking ?? false),
+                'service_color'     => $serviceColor,
                 'services'         => $services,
                 'comment'          => $value->comment,
             ];
@@ -470,8 +479,14 @@ class ServiceBookingController extends Controller
             $query->where('user_id', auth()->user()->id);
         }
 
-        if ($service_status != 0) {
-            $query->where('service_status', $service_status);
+        if ($service_status === 'online' || (string) $service_status === '5') {
+            $query->where('is_online_booking', 1);
+        } elseif ($service_status != 0) {
+            if ((string) $service_status === '1') {
+                $query->where('service_status', 1)->where('is_online_booking', 0);
+            } else {
+                $query->where('service_status', $service_status);
+            }
         } else {
             $query->where('service_status', '!=', 4);
         }
@@ -493,8 +508,9 @@ class ServiceBookingController extends Controller
                 'due_date'         => $value->due_date,
                 'due_time'         => $value->due_time,
                 'service_time'     => $value->service_time,
-                'service_status'   => $value->service_status,
-                'service_color'    => $serviceColor,
+                'service_status'    => $value->service_status,
+                'is_online_booking' => (bool) ($value->is_online_booking ?? false),
+                'service_color'     => $serviceColor,
                 'services'         => $services,
                 'comment'          => $value->comment,
             ];
@@ -584,6 +600,7 @@ class ServiceBookingController extends Controller
             'due_time'            => $booking->due_time,
             'service_time'        => $booking->service_time ?? 30,
             'service_status'      => $booking->service_status,
+            'is_online_booking'   => (bool) ($booking->is_online_booking ?? false),
             'is_home_service'     => $booking->is_home_service,
             'booking_address'     => $booking->booking_address,
             'payment_instrument'  => $booking->payment_instrument,

@@ -15,9 +15,8 @@ class CreateServiceBookingsTable extends Migration
     {
         Schema::create('service_bookings', function (Blueprint $table) {
             $table->bigIncrements('id');
-            $table->integer('service_id')->nullable();
-            $table->integer('customer_id')->nullable();
-            $table->integer('inventory_id');
+            $table->integer('customer_id');
+            $table->integer('inventory_id')->nullable();
             $table->integer('quantity');
             $table->double('total_price', 8, 2);
             $table->string('due_date')->nullable();

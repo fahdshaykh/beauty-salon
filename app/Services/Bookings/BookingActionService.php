@@ -148,7 +148,8 @@ class BookingActionService
                 'payment_instrument'        => $paymentMethod,
                 'payment_instrument_number' => $paymentInstrumentNumber,
                 'payment_details'           => $paymentDetails,
-                'service_status'            => '1', // Booked
+                'service_status'            => (string) ServiceBooking::STATUS_BOOKED, // Booked
+                'is_online_booking'         => false,
                 'payment_days'              => 0,
                 'is_home_service'           => !empty($data['is_home_service']) ? 1 : 0,
                 'booking_address'           => !empty($data['is_home_service']) ? ($data['booking_address'] ?? null) : null,

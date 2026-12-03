@@ -1,0 +1,307 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\BookingDetail;
+use App\Category;
+use App\Company;
+use App\Customer;
+use App\Models\BookingPageSetting;
+use App\Models\Permission;
+use App\Models\Role;
+use App\Models\SubscriptionPlan;
+use App\ServiceBooking;
+use App\Services;
+use App\Services\Bookings\BookingActionService;
+use App\Services\Reports\BookingReportService;
+use App\User;
+use Illuminate\Foundation\Testing\DatabaseTransactions;
+use Illuminate\Support\Facades\Hash;
+use Spatie\Permission\PermissionRegistrar;
+use Tests\TestCase;
+
+class OnlineBookingStatusTest extends TestCase
+{
+    use DatabaseTransactions;
+
+    protected function createTenantWithService(): array
+    {
+        $plan = SubscriptionPlan::first() ?: SubscriptionPlan::create([
+            'name'         => 'Online Test Plan',
+            'price_yearly' => 0,
+            'is_unlimited' => true,
+        ]);
+
+        $company = Company::create([
+            'company_name'         => 'Online Salon ' . uniqid(),
+            'owner_name'           => 'Salon Owner',
+            'company_phone'        => '5550101',
+            'subscription_plan_id' => $plan->id,
+            'is_active'            => 1,
+        ]);
+
+        $user = User::create([
+            'company_id' => $company->id,
+            'name'       => 'Salon Owner',
+            'email'      => 'online_' . uniqid() . '@example.com',
+            'password'   => Hash::make('password'),
+            'is_active'  => 1,
+            'is_deleted' => 0,
+        ]);
+
+        $role = Role::firstOrCreate([
+            'name'       => 'admin',
+            'guard_name' => 'web',
+            'company_id' => $company->id,
+        ]);
+
+        $perms = ['view bookings', 'edit bookings', 'view reports', 'view bookings report'];
+        foreach ($perms as $permName) {
+            $perm = Permission::firstOrCreate(['name' => $permName, 'guard_name' => 'web']);
+            $role->givePermissionTo($perm);
+        }
+
+        app(PermissionRegistrar::class)->setPermissionsTeamId($company->id);
+        $user->assignRole($role);
+        app(PermissionRegistrar::class)->forgetCachedPermissions();
+
+        $category = Category::create([
+            'company_id' => $company->id,
+            'name'       => 'Hair',
+            'is_active'  => 1,
+        ]);
+
+        $service = Services::create([
+            'company_id'   => $company->id,
+            'category_id'  => $category->id,
+            'name'         => 'Signature Blowout',
+            'price'        => 65,
+            'service_time' => 45,
+            'is_active'    => 1,
+        ]);
+
+        $pageSetting = BookingPageSetting::create([
+            'company_id'    => $company->id,
+            'slug'          => 'online-salon-' . uniqid(),
+            'page_title'    => 'Online Salon',
+            'is_published'  => true,
+        ]);
+
+        return [$company, $user, $service, $pageSetting];
+    }
+
+    public function test_public_booking_sets_is_online_booking_flag_while_company_booking_sets_false()
+    {
+        [$company, $user, $service, $pageSetting] = $this->createTenantWithService();
+
+        $response = $this->postJson(route('public_booking.submit', $pageSetting->slug), [
+            'first_name'     => 'Maya',
+            'last_name'      => 'Lin',
+            'customer_phone' => '5552223344',
+            'customer_email' => 'maya@example.com',
+            'due_date'       => now()->addDays(2)->format('Y-m-d'),
+            'due_time'       => '11:00',
+            'service_ids'    => [$service->id],
+            'user_id'        => $user->id,
+        ]);
+
+        $response->assertStatus(200)->assertJsonPath('success', true);
+
+        $onlineBooking = ServiceBooking::where('company_id', $company->id)
+            ->where('invoice', $response->json('invoice'))
+            ->first();
+
+        $this->assertNotNull($onlineBooking);
+        $this->assertSame(ServiceBooking::STATUS_BOOKED, (int) $onlineBooking->service_status);
+        $this->assertTrue((bool) $onlineBooking->is_online_booking);
+
+        $customer = Customer::create([
+            'company_id'    => $company->id,
+            'first_name'    => 'Desk',
+            'last_name'     => 'Customer',
+            'primary_phone' => '5559998888',
+            'is_active'     => 1,
+            'is_deleted'    => 0,
+        ]);
+
+        $actionResult = app(BookingActionService::class)->createBooking($company->id, [
+            'user_id'      => $user->id,
+            'customer_id'  => $customer->id,
+            'due_date'     => now()->addDays(3)->format('Y-m-d'),
+            'due_time'     => '13:00',
+            'service_time' => 30,
+            'service_id'   => [$service->id],
+            'total_price'  => 65,
+            'survey'       => 'no',
+        ], $user);
+
+        $this->assertTrue($actionResult['success']);
+        $manualBooking = $actionResult['booking'];
+        $this->assertSame(ServiceBooking::STATUS_BOOKED, (int) $manualBooking->service_status);
+        $this->assertFalse((bool) $manualBooking->is_online_booking);
+    }
+
+    public function test_service_bookings_index_separates_online_booking_and_booked_dropdown_and_filters()
+    {
+        [$company, $user] = $this->createTenantWithService();
+
+        $customerOnline = Customer::create([
+            'company_id'    => $company->id,
+            'first_name'    => 'Online',
+            'last_name'     => 'Client',
+            'primary_phone' => '5551110001',
+            'is_active'     => 1,
+            'is_deleted'    => 0,
+        ]);
+
+        $customerManual = Customer::create([
+            'company_id'    => $company->id,
+            'first_name'    => 'Manual',
+            'last_name'     => 'Client',
+            'primary_phone' => '5551110002',
+            'is_active'     => 1,
+            'is_deleted'    => 0,
+        ]);
+
+        ServiceBooking::create([
+            'company_id'        => $company->id,
+            'customer_id'       => $customerOnline->id,
+            'user_id'           => $user->id,
+            'invoice'           => 1001,
+            'due_date'          => now()->format('Y-m-d'),
+            'due_time'          => '10:00:00',
+            'service_time'      => 30,
+            'total_price'       => 65,
+            'service_status'    => ServiceBooking::STATUS_BOOKED,
+            'is_online_booking' => true,
+            'is_home_service'   => 1,
+            'booking_address'   => '742 Evergreen Terrace',
+        ]);
+
+        ServiceBooking::create([
+            'company_id'        => $company->id,
+            'customer_id'       => $customerManual->id,
+            'user_id'           => $user->id,
+            'invoice'           => 1002,
+            'due_date'          => now()->format('Y-m-d'),
+            'due_time'          => '12:00:00',
+            'service_time'      => 30,
+            'total_price'       => 65,
+            'service_status'    => ServiceBooking::STATUS_BOOKED,
+            'is_online_booking' => false,
+            'is_home_service'   => 0,
+        ]);
+
+        // Filter status=online shows only Online Client, no duplicate online-booking-badge, and row select shows Online Booking (not Booked)
+        $resOnline = $this->actingAs($user)->get(route('service-bookings.index', ['status' => 'online']));
+        $resOnline->assertStatus(200);
+        $resOnline->assertSee('Online Client');
+        $resOnline->assertSee('Home Service');
+        $resOnline->assertDontSee('Manual Client');
+        $resOnline->assertDontSee('online-booking-badge', false);
+
+        // Verify row statuses helper exclusivity
+        $this->assertSame('Online Booking', ServiceBooking::rowStatuses(true)[1]);
+        $this->assertSame('Booked', ServiceBooking::rowStatuses(false)[1]);
+
+        // Filter status=1 shows only company Booked (not Online Client)
+        $resManual = $this->actingAs($user)->get(route('service-bookings.index', ['status' => '1']));
+        $resManual->assertStatus(200);
+        $resManual->assertSee('Manual Client');
+        $resManual->assertSee('At Shop / Office');
+        $resManual->assertDontSee('Online Client');
+    }
+
+    public function test_reports_filter_by_online_booking_and_booking_source_separately()
+    {
+        [$company, $user, $service] = $this->createTenantWithService();
+
+        $customerOnline = Customer::create([
+            'company_id'    => $company->id,
+            'first_name'    => 'Web',
+            'last_name'     => 'Booker',
+            'primary_phone' => '5553330001',
+            'is_active'     => 1,
+            'is_deleted'    => 0,
+        ]);
+
+        $customerBooked = Customer::create([
+            'company_id'    => $company->id,
+            'first_name'    => 'Desk',
+            'last_name'     => 'Booker',
+            'primary_phone' => '5553330002',
+            'is_active'     => 1,
+            'is_deleted'    => 0,
+        ]);
+
+        $onlineCompleted = ServiceBooking::create([
+            'company_id'        => $company->id,
+            'customer_id'       => $customerOnline->id,
+            'user_id'           => $user->id,
+            'invoice'           => 2001,
+            'due_date'          => now()->format('Y-m-d'),
+            'due_time'          => '14:00:00',
+            'service_time'      => 45,
+            'total_price'       => 65,
+            'service_status'    => ServiceBooking::STATUS_COMPLETED,
+            'is_online_booking' => true,
+        ]);
+        BookingDetail::create(['booking_id' => $onlineCompleted->id, 'service_id' => $service->id]);
+
+        $manualBooked = ServiceBooking::create([
+            'company_id'        => $company->id,
+            'customer_id'       => $customerBooked->id,
+            'user_id'           => $user->id,
+            'invoice'           => 2002,
+            'due_date'          => now()->format('Y-m-d'),
+            'due_time'          => '15:00:00',
+            'service_time'      => 45,
+            'total_price'       => 65,
+            'service_status'    => ServiceBooking::STATUS_BOOKED,
+            'is_online_booking' => false,
+        ]);
+        BookingDetail::create(['booking_id' => $manualBooked->id, 'service_id' => $service->id]);
+
+        $reportForm = $this->actingAs($user)->get(route('reports.index'));
+        $reportForm->assertStatus(200);
+        $reportForm->assertSee('Online Booking');
+        $reportForm->assertSee('All Booking Sources');
+
+        // Filter report by status_id = online (catches Completed online booking too!)
+        $reportOnline = $this->actingAs($user)->get(route('reports.record_find', [
+            'start_date' => now()->format('Y-m-d'),
+            'end_date'   => now()->format('Y-m-d'),
+            'status_id'  => 'online',
+        ]));
+        $reportOnline->assertStatus(200);
+        $reportOnline->assertSee('Web Booker');
+        $reportOnline->assertDontSee('Desk Booker');
+
+        // Combine status_id=3 (Completed) + booking_source=online
+        $reportService = new BookingReportService();
+        $completedOnline = $reportService->getReportData($company->id, [
+            'status_id'      => '3',
+            'booking_source' => 'online',
+        ]);
+        $this->assertCount(1, $completedOnline);
+        $this->assertArrayHasKey(2001, $completedOnline);
+        $this->assertTrue($completedOnline[2001]['is_online_booking']);
+
+        // CSV export includes Booking Source column
+        $csvResponse = $this->actingAs($user)->get(route('reports.export', [
+            'start_date'     => now()->format('Y-m-d'),
+            'end_date'       => now()->format('Y-m-d'),
+            'category_id'    => 'no',
+            'service_id'     => 'no',
+            'status_id'      => 'online',
+            'payment_type'   => 'no',
+            'booking_source' => 'online',
+        ]));
+        $csvResponse->assertStatus(200);
+        $csvContent = $csvResponse->streamedContent();
+        $this->assertStringContainsString('Booking Source', $csvContent);
+        $this->assertStringContainsString('Web Booker', $csvContent);
+        $this->assertStringContainsString('Online Booking', $csvContent);
+        $this->assertStringNotContainsString('Desk Booker', $csvContent);
+    }
+}

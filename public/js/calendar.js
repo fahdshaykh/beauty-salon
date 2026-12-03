@@ -110,8 +110,7 @@
                             : (value.due_date + 'T' + endMoment.format("HH:mm") + ':00');
 
                         var jobcomment = value.comment || 'no comments';
-                        var survey = value.service_status == 5 ? '<b>Survey</b>: <b>Yes</b><br>' : '';
-                        if (value.service_status == 5) colorCode = '#272625';
+                        var onlineLabel = value.is_online_booking ? '<b>Online Booking</b><br>' : '';
 
                         eventsArray.push({
                             id: value.id,
@@ -120,7 +119,7 @@
                                    ', Services: ' + value.services +
                                    ', Comments: ' + jobcomment +
                                    ', Address: ' + value.customer_address,
-                            description: survey +
+                            description: onlineLabel +
                                          'Price: ' + window.currencySymbol + value.total_price +
                                          ', Services: ' + value.services +
                                          ', Comments: ' + jobcomment +
@@ -194,8 +193,6 @@
                             $('.tooltipevent').remove();
                         },
                         eventClick: function(calEvent) {
-                            if (calEvent.extendedProps.servicestatus == 5) return false;
-
                             $('#myModal').empty();
                             $.ajax({
                                 url: '/show-job-detail/' + calEvent.id,

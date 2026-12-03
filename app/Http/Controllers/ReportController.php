@@ -446,6 +446,7 @@ class ReportController extends Controller
             'status_id'          => $status_id,
             'payment_instrument' => $payment_type,
             'user_id'            => $request->query('user_id'),
+            'booking_source'     => $request->query('booking_source'),
         ]);
     }
 

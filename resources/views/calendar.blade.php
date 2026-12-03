@@ -286,6 +286,7 @@
                                     <option value="1">Booked</option>
                                     <option value="2">In-progress</option>
                                     <option value="3">Completed</option>
+                                    <option value="online">Online Booking</option>
                                 </select>
                             </div>
 
@@ -321,6 +322,7 @@
                                     <option value="1">Booked</option>
                                     <option value="2">In-progress</option>
                                     <option value="3">Completed</option>
+                                    <option value="online">Online Booking</option>
                                 </select>
                             </div>
 

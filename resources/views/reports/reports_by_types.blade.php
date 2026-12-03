@@ -238,8 +238,13 @@ $export_end_date     = request('end_date') ?: ($end_date ?? 'no');
 $export_category_id  = request('category_id') ?: 'no';
 $export_service_id   = request('service_id') ?: 'no';
 $export_status_id    = request('status_id') ?: 'no';
-$export_payment_type = request('payment_instrument') ?: (request('payment_type') ?: ($payment_type ?? 'no'));
-$export_user_id      = request('user_id') ?: 'no';
+$export_payment_type  = request('payment_instrument') ?: (request('payment_type') ?: ($payment_type ?? 'no'));
+$export_user_id       = request('user_id') ?: 'no';
+$export_booking_source = request('booking_source') ?: 'no';
+$export_query = http_build_query(array_filter([
+    'user_id'        => $export_user_id !== 'no' ? $export_user_id : null,
+    'booking_source' => $export_booking_source !== 'no' ? $export_booking_source : null,
+]));
 ?>
 
         <div class="card">
@@ -260,7 +265,7 @@ $export_user_id      = request('user_id') ?: 'no';
 
                         <div class="text-center" style="float: center;">
 
-                            <span data-href="/report-export/{{$export_start_date}}/{{$export_end_date}}/{{$export_category_id}}/{{$export_service_id}}/{{$export_status_id}}/{{$export_payment_type}}{{ $export_user_id !== 'no' ? '?user_id=' . $export_user_id : '' }}" id="export" class="btn btn-primary" onclick="exportReports(event.target);">Export Booking Report</span>
+                            <span data-href="/report-export/{{$export_start_date}}/{{$export_end_date}}/{{$export_category_id}}/{{$export_service_id}}/{{$export_status_id}}/{{$export_payment_type}}{{ $export_query ? '?' . $export_query : '' }}" id="export" class="btn btn-primary" onclick="exportReports(event.target);">Export Booking Report</span>
 
                         </div>
 
@@ -378,15 +383,20 @@ $export_user_id      = request('user_id') ?: 'no';
 
                                         <td>
 
-                                            <?php $status = array('1' => 'Booked', '2' => 'In-Progress', '3' => 'Completed', '4' => 'Cancel', '5' => 'Survey'); ?>
-
-                                            <?php $badges = array('1' => 'badge badge-primary', '2' => 'badge badge-info', '3' => 'badge badge-success', '4' => 'badge badge-danger', '5' => 'badge badge-warning'); ?>
-
-                                            @foreach($status as $statusKey => $check)
-
-                                            <label class="<?php echo $badges[$book['booking_status']]; ?> badge-pill">@if($statusKey == $book['booking_status']) {{$check}} @endif</label>
-
-                                            @endforeach
+                                            <?php
+                                                $status = ['1' => 'Booked', '2' => 'In-Progress', '3' => 'Completed', '4' => 'Cancel'];
+                                                $badges = ['1' => 'badge badge-primary', '2' => 'badge badge-info', '3' => 'badge badge-success', '4' => 'badge badge-danger'];
+                                                $bStatus = (string) ($book['booking_status'] ?? '');
+                                                $isOnline = !empty($book['is_online_booking']);
+                                            ?>
+                                            @if($isOnline && $bStatus === '1')
+                                                <label class="badge badge-dark badge-pill">Online Booking</label>
+                                            @else
+                                                <label class="{{ $badges[$bStatus] ?? 'badge badge-secondary' }} badge-pill">{{ $status[$bStatus] ?? 'Unknown' }}</label>
+                                                @if($isOnline)
+                                                    <span class="badge badge-dark badge-pill ml-1">Online</span>
+                                                @endif
+                                            @endif
 
                                         </td>
 

@@ -480,7 +480,7 @@ color:#FFF !important;
 
                                           
 
-                                        <?php $status = array('1' => 'Booked', '2' => 'In-Progress', '3' => 'Completed', '4' => 'Cancel'); ?>
+                                        <?php $status = \App\ServiceBooking::rowStatuses(!empty($booking_detail['is_online_booking'])); ?>
 
                                            <select style="background-color:#004cd6;color: #fff;width: 100px;
 
