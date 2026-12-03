@@ -93,7 +93,13 @@ class BookingReportService
 
         // Payment instrument filter (ignores 'no', 'no_payment', empty)
         $paymentType = $filters['payment_instrument'] ?? $filters['payment_type'] ?? null;
-        if (!empty($paymentType) && !in_array($paymentType, ['no', 'no_payment', '0'], true)) {
+        if (!empty($paymentType) && !in_array((string) $paymentType, ['no', 'no_payment', '0'], true)) {
+            if (ctype_digit((string) $paymentType)) {
+                $pmMethod = \App\Models\PaymentMethod::where('id', (int) $paymentType)->value('method');
+                if ($pmMethod) {
+                    $paymentType = strtolower($pmMethod);
+                }
+            }
             $query->where('payment_instrument', $paymentType);
         }
 

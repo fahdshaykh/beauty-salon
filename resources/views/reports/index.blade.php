@@ -144,8 +144,35 @@
                     <div class="col-12 col-sm-6 col-md-3 mb-3">
                       <select class="form-control js-example-basic-single w-100" name="payment_instrument" id="payment_instrument" style="width: 100%;">
                         <option value="no" {{ old('payment_instrument', request('payment_instrument')) == 'no' ? 'selected' : '' }}>All Payment Methods</option>
-                        <option value="cash" {{ old('payment_instrument', request('payment_instrument')) == 'cash' ? 'selected' : '' }}>Cash</option>
-                        <option value="paypal" {{ old('payment_instrument', request('payment_instrument')) == 'paypal' ? 'selected' : '' }}>PayPa</option>
+                        @php
+                          $listedMethods = [];
+                        @endphp
+                        @if(isset($payment_methods) && $payment_methods->count() > 0)
+                          @foreach($payment_methods as $pm)
+                            @php
+                              $pmVal = strtolower(trim($pm->method));
+                              $listedMethods[] = $pmVal;
+                            @endphp
+                            <option value="{{ $pmVal }}"
+                                    data-fields="{{ json_encode($pm->fields ?? []) }}"
+                                    data-description="{{ $pm->description ?? '' }}"
+                                    {{ strtolower((string) old('payment_instrument', request('payment_instrument'))) === $pmVal ? 'selected' : '' }}>
+                              {{ $pm->method }}
+                            </option>
+                          @endforeach
+                        @else
+                          @php $listedMethods = ['cash', 'card', 'cheque', 'bank transfer']; @endphp
+                          <option value="cash" {{ old('payment_instrument', request('payment_instrument')) == 'cash' ? 'selected' : '' }}>Cash</option>
+                          <option value="card" {{ old('payment_instrument', request('payment_instrument')) == 'card' ? 'selected' : '' }}>Card</option>
+                          <option value="cheque" {{ old('payment_instrument', request('payment_instrument')) == 'cheque' ? 'selected' : '' }}>Cheque</option>
+                          <option value="bank transfer" {{ old('payment_instrument', request('payment_instrument')) == 'bank transfer' ? 'selected' : '' }}>Bank Transfer</option>
+                        @endif
+                        @if(!in_array('stripe', $listedMethods, true))
+                          <option value="stripe" {{ strtolower((string) old('payment_instrument', request('payment_instrument'))) === 'stripe' ? 'selected' : '' }}>Stripe</option>
+                        @endif
+                        @if(!in_array('paypal', $listedMethods, true))
+                          <option value="paypal" {{ strtolower((string) old('payment_instrument', request('payment_instrument'))) === 'paypal' ? 'selected' : '' }}>PayPal</option>
+                        @endif
                       </select>
                     </div>
 

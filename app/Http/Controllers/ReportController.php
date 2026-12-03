@@ -49,7 +49,9 @@ class ReportController extends Controller
             ->where('company_id', $companyId)
             ->get();
 
-        return view('reports.index', compact('categories', 'services', 'users'));
+        $payment_methods = PaymentMethod::where('is_active', 1)->orderBy('id', 'asc')->get();
+
+        return view('reports.index', compact('categories', 'services', 'users', 'payment_methods'));
     }
 
     public function graph_report()

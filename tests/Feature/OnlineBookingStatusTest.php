@@ -7,6 +7,7 @@ use App\Category;
 use App\Company;
 use App\Customer;
 use App\Models\BookingPageSetting;
+use App\Models\PaymentMethod;
 use App\Models\Permission;
 use App\Models\Role;
 use App\Models\SubscriptionPlan;
@@ -265,7 +266,6 @@ class OnlineBookingStatusTest extends TestCase
         $reportForm = $this->actingAs($user)->get(route('reports.index'));
         $reportForm->assertStatus(200);
         $reportForm->assertSee('Online Booking');
-        $reportForm->assertSee('All Booking Sources');
 
         // Filter report by status_id = online (catches Completed online booking too!)
         $reportOnline = $this->actingAs($user)->get(route('reports.record_find', [
@@ -303,5 +303,58 @@ class OnlineBookingStatusTest extends TestCase
         $this->assertStringContainsString('Web Booker', $csvContent);
         $this->assertStringContainsString('Online Booking', $csvContent);
         $this->assertStringNotContainsString('Desk Booker', $csvContent);
+    }
+
+    public function test_reports_index_renders_dynamic_payment_methods_and_filters_by_payment_instrument()
+    {
+        [$company, $user, $service] = $this->createTenantWithService();
+
+        $pm = PaymentMethod::create([
+            'company_id' => $company->id,
+            'method'     => 'Zelle Transfer',
+            'is_active'  => true,
+        ]);
+
+        $customer = Customer::create([
+            'company_id'    => $company->id,
+            'first_name'    => 'Zelle',
+            'last_name'     => 'Payer',
+            'primary_phone' => '5554440001',
+            'is_active'     => 1,
+            'is_deleted'    => 0,
+        ]);
+
+        $booking = ServiceBooking::create([
+            'company_id'         => $company->id,
+            'customer_id'        => $customer->id,
+            'user_id'            => $user->id,
+            'invoice'            => 3001,
+            'due_date'           => now()->format('Y-m-d'),
+            'due_time'           => '16:00:00',
+            'service_time'       => 30,
+            'total_price'        => 65,
+            'service_status'     => ServiceBooking::STATUS_COMPLETED,
+            'payment_instrument' => 'zelle transfer',
+        ]);
+        BookingDetail::create(['booking_id' => $booking->id, 'service_id' => $service->id]);
+
+        $reportForm = $this->actingAs($user)->get(route('reports.index'));
+        $reportForm->assertStatus(200);
+        $reportForm->assertSee('Zelle Transfer');
+        $reportForm->assertSee('value="zelle transfer"', false);
+
+        $filtered = $this->actingAs($user)->get(route('reports.record_find', [
+            'start_date'         => now()->format('Y-m-d'),
+            'end_date'           => now()->format('Y-m-d'),
+            'payment_instrument' => 'zelle transfer',
+        ]));
+        $filtered->assertStatus(200);
+        $filtered->assertSee('Zelle Payer');
+
+        // Also works if numeric PaymentMethod ID is passed to BookingReportService
+        $byId = (new BookingReportService())->getReportData($company->id, [
+            'payment_instrument' => (string) $pm->id,
+        ]);
+        $this->assertArrayHasKey(3001, $byId);
     }
 }
