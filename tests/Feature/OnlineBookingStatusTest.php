@@ -1103,4 +1103,85 @@ class OnlineBookingStatusTest extends TestCase
         $page->assertSee('You have 3 new notifications');
         $page->assertSee(route('service-bookings.show', $booking2->id, false), false);
     }
+
+    public function test_service_bookings_index_dynamic_sorting_persists_in_database()
+    {
+        [$company, $admin] = $this->createTenantWithService();
+
+        $custZ = Customer::create([
+            'company_id'    => $company->id,
+            'first_name'    => 'Zainab',
+            'last_name'     => 'Client',
+            'primary_phone' => '5551110001',
+            'is_active'     => 1,
+            'is_deleted'    => 0,
+        ]);
+
+        $custA = Customer::create([
+            'company_id'    => $company->id,
+            'first_name'    => 'Amir',
+            'last_name'     => 'Client',
+            'primary_phone' => '5551110002',
+            'is_active'     => 1,
+            'is_deleted'    => 0,
+        ]);
+
+        ServiceBooking::create([
+            'company_id'     => $company->id,
+            'customer_id'    => $custZ->id,
+            'user_id'        => $admin->id,
+            'invoice'        => 8001,
+            'due_date'       => now()->format('Y-m-d'),
+            'due_time'       => '10:00:00',
+            'service_time'   => 30,
+            'total_price'    => 250,
+            'service_status' => ServiceBooking::STATUS_BOOKED,
+        ]);
+
+        ServiceBooking::create([
+            'company_id'     => $company->id,
+            'customer_id'    => $custA->id,
+            'user_id'        => $admin->id,
+            'invoice'        => 8002,
+            'due_date'       => now()->format('Y-m-d'),
+            'due_time'       => '11:00:00',
+            'service_time'   => 30,
+            'total_price'    => 45,
+            'service_status' => ServiceBooking::STATUS_BOOKED,
+        ]);
+
+        // 1. Sort by Customer Name Ascending -> Amir appears before Zainab and saves to DB
+        $nameAsc = $this->actingAs($admin)->get(route('service-bookings.index', [
+            'sort_by'  => 'customer_name',
+            'sort_dir' => 'asc',
+        ]));
+        $nameAsc->assertStatus(200);
+        $nameAsc->assertSeeInOrder(['Amir Client', 'Zainab Client']);
+        $this->assertSame('customer_name', $admin->fresh()->getSetting('service_bookings_sort_by'));
+        $this->assertSame('asc', $admin->fresh()->getSetting('service_bookings_sort_dir'));
+
+        // 2. Sort by Price Descending -> Zainab ($250) appears before Amir ($45)
+        $priceDesc = $this->actingAs($admin->fresh())->get(route('service-bookings.index', [
+            'sort_by'  => 'total_price',
+            'sort_dir' => 'desc',
+        ]));
+        $priceDesc->assertStatus(200);
+        $priceDesc->assertSeeInOrder(['Zainab Client', 'Amir Client']);
+
+        // 3. Revisit without query params -> saved total_price desc preference applies from database
+        $revisit = $this->actingAs($admin->fresh())->get(route('service-bookings.index'));
+        $revisit->assertStatus(200);
+        $revisit->assertSeeInOrder(['Zainab Client', 'Amir Client']);
+        $revisit->assertSee('<option value="total_price" selected>', false);
+        $revisit->assertSee('<option value="desc" selected>', false);
+
+        // 4. Invalid sort input ignored safely without overwriting saved preference
+        $invalid = $this->actingAs($admin->fresh())->get(route('service-bookings.index', [
+            'sort_by'  => 'invalid_col',
+            'sort_dir' => 'invalid_dir',
+        ]));
+        $invalid->assertStatus(200);
+        $this->assertSame('total_price', $admin->fresh()->getSetting('service_bookings_sort_by'));
+        $this->assertSame('desc', $admin->fresh()->getSetting('service_bookings_sort_dir'));
+    }
 }

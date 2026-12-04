@@ -37,16 +37,45 @@ class ServiceBookingController extends Controller
     {
         $this->authorize('viewAny', ServiceBooking::class);
 
+        $settingsToSave = [];
+
         if ($request->filled('rows')) {
             $rows = max(5, min(500, (int)$request->rows));
-            Auth::user()->setSettings(['service_bookings_rows_per_page' => $rows]);
+            $settingsToSave['service_bookings_rows_per_page'] = $rows;
         }
+
+        $allowedSortFields = array_keys(BookingQueryService::SORT_FIELDS);
+        if ($request->filled('sort_by') && in_array($request->sort_by, $allowedSortFields, true)) {
+            $settingsToSave['service_bookings_sort_by'] = $request->sort_by;
+        }
+        if ($request->filled('sort_dir') && in_array(strtolower((string)$request->sort_dir), ['asc', 'desc'], true)) {
+            $settingsToSave['service_bookings_sort_dir'] = strtolower((string)$request->sort_dir);
+        }
+
+        if (!empty($settingsToSave)) {
+            Auth::user()->setSettings($settingsToSave);
+        }
+
         $rows = Auth::user()->getSetting('service_bookings_rows_per_page', auth()->user()->default_rows ?? 15);
+        $sortBy = Auth::user()->getSetting('service_bookings_sort_by', 'created_at');
+        $sortDir = Auth::user()->getSetting('service_bookings_sort_dir', 'desc');
+
+        if (!in_array($sortBy, $allowedSortFields, true)) {
+            $sortBy = 'created_at';
+        }
+        if (!in_array($sortDir, ['asc', 'desc'], true)) {
+            $sortDir = 'desc';
+        }
+
+        $sortFields = BookingQueryService::SORT_FIELDS;
 
         $companyId = auth()->user()->company_id;
         $scopedUserId = auth()->user()->hasRole('admin') ? null : auth()->user()->id;
 
-        $bookings = $this->queryService->buildQuery($companyId, $request, $scopedUserId)->paginate($rows)->withQueryString();
+        $bookings = $this->queryService
+            ->buildQuery($companyId, $request, $scopedUserId, $sortBy, $sortDir)
+            ->paginate($rows)
+            ->withQueryString();
         $data_array = $this->queryService->formatBookingsForIndex($bookings);
         $statusCounts = $this->queryService->getStatusCounts($companyId, $scopedUserId);
 
@@ -54,7 +83,7 @@ class ServiceBookingController extends Controller
         $users    = User::where('company_id', $companyId)->where('is_active', 1)->get(['id', 'name']);
         $payment_methods = PaymentMethod::where('is_active', 1)->get();
 
-        return view('service_bookings.index', compact('data_array', 'bookings', 'rows', 'services', 'users', 'payment_methods', 'statusCounts'));
+        return view('service_bookings.index', compact('data_array', 'bookings', 'rows', 'sortBy', 'sortDir', 'sortFields', 'services', 'users', 'payment_methods', 'statusCounts'));
     }
 
     public function create($date = null)

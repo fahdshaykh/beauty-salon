@@ -446,27 +446,55 @@
 
                 <h4 class="card-title"></h4>
 
-                <!-- Pagination Dropdown & Quick Status Filters -->
-                <div class="row align-items-center mb-2">
-                    <div class="col-md-3">
+                <!-- Pagination & Sorting Dropdown -->
+                <div class="row align-items-center justify-content-between mb-2">
+                    <div class="col-md-4 mb-2 mb-md-0">
                         <div class="pagination-dropdown mb-0">
                             <form class="form-inline">
                                 <div class="form-group">
                                     <label for="rows">Records:&nbsp;</label>
-                                    <select class="form-control" id="rows" name="rows">
+                                    <select class="form-control form-control-sm" id="rows" name="rows">
                                         <option value="5" @if($rows == 5) selected @endif > 5 </option>
                                         <option value="10" @if($rows == 10) selected @endif > 10 </option>
                                         <option value="20" @if($rows == 20) selected @endif > 20 </option>
                                         <option value="50" @if($rows == 50) selected @endif > 50 </option>
                                         <option value="100" @if($rows == 100) selected @endif > 100 </option>
-										<option value="500" @if($rows == 500) selected @endif > 500 </option>                        
+                                        <option value="500" @if($rows == 500) selected @endif > 500 </option>
                                     </select>
                                 </div>
                             </form>
                         </div>
                     </div>
 
-                    
+                    <div class="col-md-8 d-flex justify-content-md-end">
+                        <form method="GET" action="{{ route('service-bookings.index') }}" class="form-inline flex-wrap" id="bookingSortForm">
+                            @foreach(['service_id', 'user_id', 'start_date', 'end_date', 'status', 'booking_source', 'is_home_service', 'delayed_only', 'customer_search', 'customer_name', 'primary_phone', 'invoice', 'customer_id', 'rows'] as $preserveParam)
+                                @if(request()->filled($preserveParam))
+                                    <input type="hidden" name="{{ $preserveParam }}" value="{{ request($preserveParam) }}">
+                                @endif
+                            @endforeach
+
+                            <div class="form-group mr-2 mb-1 mb-sm-0">
+                                <label for="sort_by" class="mr-2 mb-0 font-weight-medium">Sorting Field:</label>
+                                <select class="form-control form-control-sm" id="sort_by" name="sort_by">
+                                    @foreach($sortFields as $fieldKey => $fieldLabel)
+                                        <option value="{{ $fieldKey }}" {{ $sortBy === $fieldKey ? 'selected' : '' }}>
+                                            {{ $fieldLabel }}
+                                        </option>
+                                    @endforeach
+                                </select>
+                            </div>
+
+                            <div class="form-group mr-2 mb-1 mb-sm-0">
+                                <select class="form-control form-control-sm" id="sort_dir" name="sort_dir" aria-label="Sort direction">
+                                    <option value="asc" {{ $sortDir === 'asc' ? 'selected' : '' }}>Asc</option>
+                                    <option value="desc" {{ $sortDir === 'desc' ? 'selected' : '' }}>Desc</option>
+                                </select>
+                            </div>
+
+                            <button type="submit" class="btn btn-primary btn-sm px-3">Sort</button>
+                        </form>
+                    </div>
                 </div>
 
                 <div class="row">
@@ -1719,11 +1747,12 @@ $(document).ready(function () {
         $(this).css('overflow', 'auto');
     });
 
-    // 7. Pagination (unchanged)
+    // 7. Pagination
     $('#rows').on('change', function () {
         const rows = $(this).val();
         const url = new URL(window.location);
         url.searchParams.set('rows', rows);
+        url.searchParams.delete('page');
         window.location = url;
     });
 

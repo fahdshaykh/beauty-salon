@@ -8,10 +8,29 @@ use Carbon\Carbon;
 
 class BookingQueryService
 {
+    public const SORT_FIELDS = [
+        'created_at'     => 'Created Date',
+        'invoice'        => 'Invoice',
+        'assigned_user'  => 'Assign To',
+        'customer_name'  => 'Customer',
+        'customer_phone' => 'Phone',
+        'total_price'    => 'Price',
+        'due_date'       => 'Book Date',
+        'due_time'       => 'Book Time',
+        'service_status' => 'Status',
+        'progress'       => 'Progress',
+    ];
+
     /**
      * Build the filtered bookings query (index-optimized).
      */
-    public function buildQuery(int $companyId, Request $request, ?int $scopedUserId = null)
+    public function buildQuery(
+        int $companyId,
+        Request $request,
+        ?int $scopedUserId = null,
+        string $sortBy = 'created_at',
+        string $sortDir = 'desc'
+    )
     {
         $query = ServiceBooking::with([
                 'customer:id,first_name,last_name,primary_phone,secondary_phone,address,zip',
@@ -138,7 +157,46 @@ class BookingQueryService
             $query->where('customer_id', $request->input('customer_id'));
         }
 
-        return $query->orderBy('created_at', 'desc');
+        $direction = strtolower($sortDir) === 'asc' ? 'asc' : 'desc';
+
+        switch ($sortBy) {
+            case 'invoice':
+                $query->orderByRaw("CAST(NULLIF(invoice, '') AS UNSIGNED) {$direction}")
+                      ->orderBy('invoice', $direction);
+                break;
+            case 'assigned_user':
+                $query->orderByRaw("(SELECT users.name FROM users WHERE users.id = service_bookings.user_id LIMIT 1) {$direction}");
+                break;
+            case 'customer_name':
+                $query->orderByRaw("(SELECT CONCAT(COALESCE(customers.first_name, ''), ' ', COALESCE(customers.last_name, '')) FROM customers WHERE customers.id = service_bookings.customer_id LIMIT 1) {$direction}");
+                break;
+            case 'customer_phone':
+                $query->orderByRaw("(SELECT customers.primary_phone FROM customers WHERE customers.id = service_bookings.customer_id LIMIT 1) {$direction}");
+                break;
+            case 'total_price':
+                $query->orderBy('total_price', $direction);
+                break;
+            case 'due_date':
+                $query->orderBy('due_date', $direction)
+                      ->orderBy('due_time', $direction);
+                break;
+            case 'due_time':
+                $query->orderBy('due_time', $direction);
+                break;
+            case 'service_status':
+                $query->orderBy('service_status', $direction)
+                      ->orderBy('is_online_booking', $direction);
+                break;
+            case 'progress':
+                $query->orderByRaw("COALESCE(in_progress_at, completed_at, updated_at) {$direction}");
+                break;
+            case 'created_at':
+            default:
+                $query->orderBy('created_at', $direction);
+                break;
+        }
+
+        return $query->orderBy('id', $direction);
     }
 
     /**
