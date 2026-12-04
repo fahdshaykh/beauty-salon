@@ -278,10 +278,17 @@ input:checked+.slider:before {
 
             </h3>
 
-
-            @can('create awards')
-                <a href="{{ route('awards.create') }}" class="btn btn-primary">Add New Award</a>
-            @endcan
+            <div class="d-flex align-items-center">
+                <button type="button"
+                    class="btn {{ auth()->user()->getSetting('awards_filter_visible', true) ? 'btn-outline-info' : 'btn-outline-info' }} mr-2 btn-toggle-filter"
+                    data-target="#filter-card" data-key="awards_filter_visible">
+                    <i class="fas fa-filter mr-1"></i>
+                    <span>{{ auth()->user()->getSetting('awards_filter_visible', true) ? 'Hide Filter' : 'Show Filter' }}</span>
+                </button>
+                @can('create awards')
+                    <a href="{{ route('awards.create') }}" class="btn btn-primary">Add New Award</a>
+                @endcan
+            </div>
 
 
         </div>
@@ -291,7 +298,8 @@ input:checked+.slider:before {
             <div class="card-body">
 
                 <!-- Filter & Search Card -->
-                <div class="card shadow-sm mb-4">
+                <div class="card shadow-sm mb-4" id="filter-card"
+                    style="{{ auth()->user()->getSetting('awards_filter_visible', true) ? '' : 'display: none;' }}">
                     <div class="card-body pt-4">
                         <form method="GET" action="{{ route('awards.index') }}" class="row g-3">
                             <!-- Employee Filter -->

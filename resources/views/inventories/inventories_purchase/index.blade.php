@@ -287,7 +287,7 @@ input:checked+.slider:before {
 
 
             <div class="d-flex align-items-center">
-                <button type="button" class="btn {{ auth()->user()->getSetting('inventories_purchase_filter_visible', true) ? 'btn-outline-primary' : 'btn-outline-secondary' }} mr-2 btn-toggle-filter" data-target="#filter-card" data-key="inventories_purchase_filter_visible">
+                <button type="button" class="btn {{ auth()->user()->getSetting('inventories_purchase_filter_visible', true) ? 'btn-outline-info' : 'btn-outline-info' }} mr-2 btn-toggle-filter" data-target="#filter-card" data-key="inventories_purchase_filter_visible">
                     <i class="fas fa-filter mr-1"></i> <span>{{ auth()->user()->getSetting('inventories_purchase_filter_visible', true) ? 'Hide Filter' : 'Show Filter' }}</span>
                 </button>
                 @can('create inventory purchases')
