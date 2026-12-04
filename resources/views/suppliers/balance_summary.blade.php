@@ -169,13 +169,23 @@
                     <input type="hidden" name="tab" value="{{ $activeTab }}" id="filterActiveTab">
 
                     <div class="col-12 col-sm-6 col-lg-3 mb-2 mb-lg-0">
-                        <label class="font-weight-bold small text-muted mb-1">Start Date</label>
-                        <input type="date" name="start_date" id="filterStartDate" value="{{ $startDate ?? '' }}" class="form-control form-control-sm">
+                        <label for="filterStartDate" class="font-weight-bold small text-muted mb-1">Start Date</label>
+                        <div id="datepicker-popup-new" class="input-group date datepicker">
+                            <input type="text" name="start_date" id="filterStartDate" value="{{ $startDate ?? '' }}" class="form-control" placeholder="YYYY-MM-DD" autocomplete="off">
+                            <span class="input-group-addon input-group-append border-left">
+                                <span class="far fa-calendar input-group-text"></span>
+                            </span>
+                        </div>
                     </div>
 
                     <div class="col-12 col-sm-6 col-lg-3 mb-2 mb-lg-0">
-                        <label class="font-weight-bold small text-muted mb-1">End Date</label>
-                        <input type="date" name="end_date" id="filterEndDate" value="{{ $endDate ?? '' }}" class="form-control form-control-sm">
+                        <label for="filterEndDate" class="font-weight-bold small text-muted mb-1">End Date</label>
+                        <div id="datepicker-popup-new2" class="input-group date datepicker">
+                            <input type="text" name="end_date" id="filterEndDate" value="{{ $endDate ?? '' }}" class="form-control" placeholder="YYYY-MM-DD" autocomplete="off">
+                            <span class="input-group-addon input-group-append border-left">
+                                <span class="far fa-calendar input-group-text"></span>
+                            </span>
+                        </div>
                     </div>
 
                     <div class="col-12 col-lg-6 d-flex flex-wrap align-items-center justify-content-between justify-content-lg-start mt-2 mt-lg-0">
@@ -190,10 +200,10 @@
 
                         <!-- Quick Presets -->
                         <div class="btn-group btn-group-sm mb-2 ml-lg-auto flex-wrap" role="group">
-                            <button type="button" class="btn btn-outline-secondary" onclick="setDateRange('all')">All Time</button>
-                            <button type="button" class="btn btn-outline-secondary" onclick="setDateRange('this_month')">This Month</button>
-                            <button type="button" class="btn btn-outline-secondary" onclick="setDateRange('last_month')">Last Month</button>
-                            <button type="button" class="btn btn-outline-secondary" onclick="setDateRange('this_year')">This Year</button>
+                            <button type="button" class="btn btn-success btn-md" onclick="setDateRange('all')">All Time</button>
+                            <button type="button" class="btn btn-success btn-md" onclick="setDateRange('this_month')">This Month</button>
+                            <button type="button" class="btn btn-success btn-md" onclick="setDateRange('last_month')">Last Month</button>
+                            <button type="button" class="btn btn-success btn-md" onclick="setDateRange('this_year')">This Year</button>
                         </div>
                     </div>
                 </form>

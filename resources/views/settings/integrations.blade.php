@@ -308,7 +308,8 @@
                                         Qualifying Opportunity Statuses
                                     </label>
                                     @php $selectedStatuses = $ghlIntegration->getSelectedStatuses(); @endphp
-                                    <select name="statuses[]" id="ghl_statuses" class="js-example-basic-multiple w-100" multiple="multiple">
+                                    {{-- <select name="statuses[]" id="ghl_statuses" class="js-example-basic-multiple w-100" multiple="multiple"> --}}
+                                    <select name="statuses[]" id="ghl_statuses" class="form-control">
                                         @foreach($statusOptions as $statusKey => $statusLabel)
                                             <option value="{{ $statusKey }}" {{ in_array($statusKey, $selectedStatuses, true) ? 'selected' : '' }}>
                                                 {{ $statusLabel }}
