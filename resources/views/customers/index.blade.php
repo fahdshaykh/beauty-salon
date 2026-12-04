@@ -104,14 +104,14 @@
                         </div>
                     </div>
 
-                    <!-- Pagination Dropdown -->
-                    <div class="row">
-                        <div class="col-md-3">
+                    <!-- Pagination & Sorting Dropdown -->
+                    <div class="row align-items-center justify-content-between mb-2">
+                        <div class="col-md-4 mb-2 mb-md-0">
                             <div class="pagination-dropdown">
                                 <form class="form-inline">
                                     <div class="form-group">
                                         <label for="rows">Records:&nbsp;</label>
-                                        <select class="form-control" id="rows" name="rows">
+                                        <select class="form-control form-control-sm" id="rows" name="rows">
                                             <option value="5" @if ($rows == 5) selected @endif> 5
                                             </option>
                                             <option value="10" @if ($rows == 10) selected @endif> 10
@@ -128,6 +128,36 @@
                                     </div>
                                 </form>
                             </div>
+                        </div>
+
+                        <div class="col-md-8 d-flex justify-content-md-end">
+                            <form method="GET" action="{{ route('customers.index') }}" class="form-inline flex-wrap" id="customerSortForm">
+                                @foreach(['search', 'start_date', 'end_date', 'crm_source', 'rows'] as $preserveParam)
+                                    @if(request()->filled($preserveParam))
+                                        <input type="hidden" name="{{ $preserveParam }}" value="{{ request($preserveParam) }}">
+                                    @endif
+                                @endforeach
+
+                                <div class="form-group mr-2 mb-1 mb-sm-0">
+                                    <label for="sort_by" class="mr-2 mb-0 font-weight-medium">Sorting Field:</label>
+                                    <select class="form-control form-control-sm" id="sort_by" name="sort_by">
+                                        @foreach($sortFields as $fieldKey => $fieldLabel)
+                                            <option value="{{ $fieldKey }}" {{ $sortBy === $fieldKey ? 'selected' : '' }}>
+                                                {{ $fieldLabel }}
+                                            </option>
+                                        @endforeach
+                                    </select>
+                                </div>
+
+                                <div class="form-group mr-2 mb-1 mb-sm-0">
+                                    <select class="form-control form-control-sm" id="sort_dir" name="sort_dir" aria-label="Sort direction">
+                                        <option value="asc" {{ $sortDir === 'asc' ? 'selected' : '' }}>Asc</option>
+                                        <option value="desc" {{ $sortDir === 'desc' ? 'selected' : '' }}>Desc</option>
+                                    </select>
+                                </div>
+
+                                <button type="submit" class="btn btn-primary btn-sm px-3">Sort</button>
+                            </form>
                         </div>
                     </div>
 
@@ -258,7 +288,12 @@
 
         if (rowsSelect) {
             rowsSelect.addEventListener('change', function() {
-                window.location = "{{ url('/customers') }}?rows=" + this.value;
+                const url = new URL("{{ route('customers.index') }}", window.location.origin);
+                const params = new URLSearchParams(window.location.search);
+                params.set('rows', this.value);
+                params.delete('page');
+                url.search = params.toString();
+                window.location.href = url.toString();
             });
         }
     });

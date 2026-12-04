@@ -30,15 +30,46 @@ class CustomerController extends Controller
     {
         $this->authorize('viewAny', Customer::class);
 
+        $settingsToSave = [];
+
         if ($request->filled('rows')) {
             $rows = max(5, min(500, (int) $request->rows));
-            Auth::user()->setSettings(['customers_rows_per_page' => $rows]);
+            $settingsToSave['customers_rows_per_page'] = $rows;
         }
+
+        $allowedSortFields = array_keys(CustomerService::SORT_FIELDS);
+        if ($request->filled('sort_by') && in_array($request->sort_by, $allowedSortFields, true)) {
+            $settingsToSave['customers_sort_by'] = $request->sort_by;
+        }
+        if ($request->filled('sort_dir') && in_array(strtolower((string) $request->sort_dir), ['asc', 'desc'], true)) {
+            $settingsToSave['customers_sort_dir'] = strtolower((string) $request->sort_dir);
+        }
+
+        if (!empty($settingsToSave)) {
+            Auth::user()->setSettings($settingsToSave);
+        }
+
         $rows = Auth::user()->getSetting('customers_rows_per_page', auth()->user()->default_rows ?? 15);
+        $sortBy = Auth::user()->getSetting('customers_sort_by', 'created_at');
+        $sortDir = Auth::user()->getSetting('customers_sort_dir', 'desc');
 
-        $customers = $this->customerService->getPaginatedCustomers(auth()->user()->company_id, $request, $rows);
+        if (!in_array($sortBy, $allowedSortFields, true)) {
+            $sortBy = 'created_at';
+        }
+        if (!in_array($sortDir, ['asc', 'desc'], true)) {
+            $sortDir = 'desc';
+        }
 
-        return view('customers.index', compact('customers', 'rows'));
+        $sortFields = CustomerService::SORT_FIELDS;
+        $customers = $this->customerService->getPaginatedCustomers(
+            auth()->user()->company_id,
+            $request,
+            $rows,
+            $sortBy,
+            $sortDir
+        );
+
+        return view('customers.index', compact('customers', 'rows', 'sortBy', 'sortDir', 'sortFields'));
     }
 
     /**

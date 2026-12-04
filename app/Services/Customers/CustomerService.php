@@ -10,10 +10,28 @@ use Illuminate\Support\Facades\Log;
 
 class CustomerService
 {
+    public const SORT_FIELDS = [
+        'created_at'    => 'Registration Date',
+        'name'          => 'Name',
+        'primary_phone' => 'Primary Phone',
+        'date_of_birth' => 'Date Of Birth',
+        'email'         => 'E-Mail',
+        'address'       => 'Address',
+        'referred_by'   => 'Referred By',
+        'crm_source'    => 'Source',
+        'is_active'     => 'Status',
+    ];
+
     /**
      * Build filtered and paginated customer query.
      */
-    public function getPaginatedCustomers(int $companyId, Request $request, int $rows)
+    public function getPaginatedCustomers(
+        int $companyId,
+        Request $request,
+        int $rows,
+        string $sortBy = 'created_at',
+        string $sortDir = 'desc'
+    )
     {
         $query = Customer::where('company_id', $companyId)
             ->where('is_deleted', 0);
@@ -49,7 +67,18 @@ class CustomerService
             }
         }
 
-        $customers = $query->latest('created_at')
+        $direction = strtolower($sortDir) === 'asc' ? 'asc' : 'desc';
+
+        if ($sortBy === 'name') {
+            $query->orderBy('first_name', $direction)
+                  ->orderBy('last_name', $direction);
+        } elseif (array_key_exists($sortBy, self::SORT_FIELDS)) {
+            $query->orderBy($sortBy, $direction);
+        } else {
+            $query->latest('created_at');
+        }
+
+        $customers = $query->orderBy('id', $direction)
             ->paginate($rows)
             ->withQueryString();
 
