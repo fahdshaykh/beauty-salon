@@ -156,22 +156,28 @@
                         </li>
                     @endcan
 
+                    @php
+                        $companyUnreadNotifications = auth()->user()->unreadNotifications->filter(function ($n) {
+                            return (int) ($n->data['company_id'] ?? 0) === (int) auth()->user()->company_id;
+                        });
+                    @endphp
+
                     <li class="nav-item dropdown">
                         <a class="nav-link count-indicator dropdown-toggle" id="notificationDropdown" href="#"
                             role="button" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
                             <i class="fas fa-bell"></i>
-                            @if (auth()->user()->unreadNotifications->count() > 0)
-                                <span class="count bg-danger">{{ auth()->user()->unreadNotifications->count() }}</span>
+                            @if ($companyUnreadNotifications->count() > 0)
+                                <span class="count bg-danger">{{ $companyUnreadNotifications->count() }}</span>
                             @endif
                         </a>
 
                         <div class="dropdown-menu dropdown-menu-right navbar-dropdown preview-list"
-                            aria-labelledby="notificationDropdown" style="width: 300px;">
+                            aria-labelledby="notificationDropdown" style="width: 320px;">
 
                             <!-- Header -->
                             <div class="dropdown-header d-flex justify-content-between align-items-center px-3 py-2">
                                 <span class="font-weight-medium small mb-0">
-                                    You have {{ auth()->user()->unreadNotifications->count() }} new notifications
+                                    You have {{ $companyUnreadNotifications->count() }} new notifications
                                 </span>
                                 <a href="{{ route('notifications.all') }}" class="badge badge-pill badge-warning">View
                                     all</a>
@@ -181,26 +187,34 @@
 
                             <!-- Notifications List -->
                             <div class="notifications-scroll" style="max-height: 300px; overflow-y: auto;">
-                                @forelse(auth()->user()->unreadNotifications as $notification)
-                                    @if ($notification->data['company_id'] == auth()->user()->company_id)
-                                        <a href="{{ route('customers.edit', $notification->data['customer_id']) }}"
-                                            class="dropdown-item preview-item d-flex align-items-start px-3 py-2">
-                                            <div class="preview-thumbnail mr-2">
-                                                <div class="preview-icon bg-info text-white d-flex align-items-center justify-content-center rounded-circle"
-                                                    style="width: 40px; height: 40px;">
-                                                    <i class="far fa-envelope"></i>
-                                                </div>
+                                @forelse($companyUnreadNotifications as $notification)
+                                    @php
+                                        $notifUrl = $notification->data['url']
+                                            ?? (!empty($notification->data['booking_id'])
+                                                ? route('service-bookings.show', $notification->data['booking_id'], false)
+                                                : (!empty($notification->data['customer_id'])
+                                                    ? route('customers.edit', $notification->data['customer_id'], false)
+                                                    : route('notifications.all', [], false)));
+                                        $notifIcon = $notification->data['icon'] ?? 'far fa-envelope';
+                                        $notifIconBg = $notification->data['icon_bg'] ?? 'bg-info';
+                                    @endphp
+                                    <a href="{{ url($notifUrl) }}"
+                                        class="dropdown-item preview-item d-flex align-items-start px-3 py-2">
+                                        <div class="preview-thumbnail mr-2">
+                                            <div class="preview-icon {{ $notifIconBg }} text-white d-flex align-items-center justify-content-center rounded-circle"
+                                                style="width: 40px; height: 40px;">
+                                                <i class="{{ $notifIcon }}"></i>
                                             </div>
-                                            <div class="preview-item-content flex-grow-1">
-                                                <h6 class="preview-subject mb-1 font-weight-medium">
-                                                    {{ $notification->data['message'] }}</h6>
-                                                <p class="small text-muted mb-0">
-                                                    {{ $notification->created_at->diffForHumans() }}
-                                                </p>
-                                            </div>
-                                        </a>
-                                        <div class="dropdown-divider"></div>
-                                    @endif
+                                        </div>
+                                        <div class="preview-item-content flex-grow-1">
+                                            <h6 class="preview-subject mb-1 font-weight-medium" style="white-space: normal;">
+                                                {{ $notification->data['message'] ?? '' }}</h6>
+                                            <p class="small text-muted mb-0">
+                                                {{ $notification->created_at->diffForHumans() }}
+                                            </p>
+                                        </div>
+                                    </a>
+                                    <div class="dropdown-divider"></div>
                                 @empty
                                     <div class="text-center text-muted py-3">No new notifications</div>
                                 @endforelse

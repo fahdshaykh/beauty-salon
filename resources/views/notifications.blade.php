@@ -31,8 +31,24 @@
                         </thead>
                         <tbody>
                             @forelse($notifications as $notification)
+                                @php
+                                    $notifUrl = $notification->data['url']
+                                        ?? (!empty($notification->data['booking_id'])
+                                            ? route('service-bookings.show', $notification->data['booking_id'], false)
+                                            : (!empty($notification->data['customer_id'])
+                                                ? route('customers.edit', $notification->data['customer_id'], false)
+                                                : null));
+                                @endphp
                                 <tr>
-                                    <td>{{ $notification->data['message'] }}</td>
+                                    <td>
+                                        @if($notifUrl)
+                                            <a href="{{ url($notifUrl) }}" class="text-dark font-weight-medium">
+                                                {{ $notification->data['message'] ?? '' }}
+                                            </a>
+                                        @else
+                                            {{ $notification->data['message'] ?? '' }}
+                                        @endif
+                                    </td>
                                     <td>{{ $notification->created_at->diffForHumans() }}</td>
                                     <td>
                                         @if(is_null($notification->read_at))

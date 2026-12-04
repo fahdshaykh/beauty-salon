@@ -1034,4 +1034,73 @@ class OnlineBookingStatusTest extends TestCase
         $response->assertSee('data-booking_id="' . $bookingB->id . '"', false);
         $response->assertSee('data-previous_user_id="' . $admin->id . '"', false);
     }
+
+    public function test_public_booking_creates_navbar_notification_and_deduplicates_customer_by_phone()
+    {
+        [$company, $admin, $service, $pageSetting] = $this->createTenantWithService();
+
+        $dueDate = now()->addDays(2)->format('Y-m-d');
+
+        // 1. First public booking with a brand-new phone -> creates customer + booking notification
+        $res1 = $this->postJson(route('public_booking.submit', $pageSetting->slug), [
+            'first_name'     => 'Amina',
+            'last_name'      => 'Khan',
+            'customer_phone' => '03001112233',
+            'customer_email' => 'amina@example.com',
+            'due_date'       => $dueDate,
+            'due_time'       => '10:00',
+            'service_ids'    => [$service->id],
+        ]);
+        $res1->assertStatus(200)->assertJsonPath('success', true);
+
+        $this->assertSame(1, Customer::where('company_id', $company->id)->where('is_deleted', 0)->count());
+        $existingCustomer = Customer::where('company_id', $company->id)->firstOrFail();
+
+        $admin->refresh();
+        $this->assertCount(1, $admin->unreadNotifications);
+        $notif1 = $admin->unreadNotifications->first();
+        $this->assertSame('public_booking_created', $notif1->data['type']);
+        $this->assertStringContainsString('Amina Khan', $notif1->data['message']);
+
+        // 2. Second public booking with formatted / country-code variant of SAME phone and DIFFERENT name/email ->
+        //    must NOT create a new customer or alter existing customer's fields, and MUST create a 2nd booking notification
+        $res2 = $this->postJson(route('public_booking.submit', $pageSetting->slug), [
+            'first_name'     => 'Other Name',
+            'last_name'      => 'Attempt',
+            'customer_phone' => '+92 300-1112233',
+            'customer_email' => 'different_email@example.com',
+            'due_date'       => $dueDate,
+            'due_time'       => '12:00',
+            'service_ids'    => [$service->id],
+        ]);
+        $res2->assertStatus(200)->assertJsonPath('success', true);
+
+        $this->assertSame(1, Customer::where('company_id', $company->id)->where('is_deleted', 0)->count());
+        $freshCustomer = $existingCustomer->fresh();
+        $this->assertSame('Amina', $freshCustomer->first_name);
+        $this->assertSame('amina@example.com', $freshCustomer->email);
+
+        $booking2 = ServiceBooking::findOrFail($res2->json('booking.id'));
+        $this->assertSame($existingCustomer->id, (int) $booking2->customer_id);
+        $this->assertCount(2, $admin->fresh()->unreadNotifications);
+
+        // 3. Third booking with a DIFFERENT phone (even with same email) -> DOES create a new customer
+        $res3 = $this->postJson(route('public_booking.submit', $pageSetting->slug), [
+            'first_name'     => 'Zara',
+            'last_name'      => 'Ali',
+            'customer_phone' => '03009998877',
+            'customer_email' => 'amina@example.com',
+            'due_date'       => $dueDate,
+            'due_time'       => '14:00',
+            'service_ids'    => [$service->id],
+        ]);
+        $res3->assertStatus(200)->assertJsonPath('success', true);
+        $this->assertSame(2, Customer::where('company_id', $company->id)->where('is_deleted', 0)->count());
+
+        // 4. Navbar bell dropdown renders the booking notifications with direct view-booking links
+        $page = $this->actingAs($admin->fresh())->get(route('service-bookings.index'));
+        $page->assertStatus(200);
+        $page->assertSee('You have 3 new notifications');
+        $page->assertSee(route('service-bookings.show', $booking2->id, false), false);
+    }
 }

@@ -7,7 +7,9 @@ use App\Helpers\LimitHelper;
 use App\Models\CrmContactMapping;
 use App\Models\CrmIntegration;
 use App\Models\CrmSyncLog;
+use App\Notifications\GhlCustomerCreatedNotification;
 use App\Services\Customers\CustomerService;
+use App\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -154,7 +156,9 @@ class GhlSyncService
                 return $this->markLog($log, CrmSyncLog::STATUS_FAILED, 'GHL contact has neither a phone number nor an email address.');
             }
 
-            $customer = DB::transaction(function () use ($companyId, $integration, $contactId, $oppLocationId, $opportunityId, $contactData) {
+            $wasCreated = false;
+
+            $customer = DB::transaction(function () use ($companyId, $integration, $contactId, $oppLocationId, $opportunityId, $contactData, &$wasCreated) {
                 $mapping = CrmContactMapping::where('company_id', $companyId)
                     ->where('provider', CrmIntegration::PROVIDER_GHL)
                     ->where('external_contact_id', $contactId)
@@ -194,6 +198,7 @@ class GhlSyncService
                     ]);
 
                     $customer = $this->customerService->createCustomer($companyId, $createPayload);
+                    $wasCreated = true;
                 }
 
                 CrmContactMapping::updateOrCreate(
@@ -220,6 +225,10 @@ class GhlSyncService
             $log->status = CrmSyncLog::STATUS_SUCCESS;
             $log->synced_at = now();
             $log->save();
+
+            if ($wasCreated) {
+                User::notifyCompany($companyId, new GhlCustomerCreatedNotification($customer));
+            }
 
             return $log;
         } catch (\Throwable $e) {

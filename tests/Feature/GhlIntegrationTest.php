@@ -452,4 +452,70 @@ class GhlIntegrationTest extends TestCase
 
         $this->assertFalse($integration->fresh()->sync_enabled);
     }
+
+    public function test_ghl_webhook_creates_navbar_notification_only_when_new_customer_is_created()
+    {
+        [$company, $user] = $this->createTenantAdmin('ghl_notif');
+
+        $integration = CrmIntegration::forCompanyProvider($company->id, 'ghl');
+        $integration->update([
+            'is_connected'         => true,
+            'sync_enabled'         => true,
+            'external_location_id' => 'loc_notif_1',
+            'credentials'          => ['private_token' => 'pit-notif-token'],
+            'sync_rules'           => ['statuses' => ['won']],
+        ]);
+
+        Http::fake([
+            'https://services.leadconnectorhq.com/opportunities/opp_notif_1' => Http::response([
+                'opportunity' => [
+                    'id'         => 'opp_notif_1',
+                    'locationId' => 'loc_notif_1',
+                    'status'     => 'won',
+                    'contactId'  => 'con_notif_1',
+                ],
+            ], 200),
+            'https://services.leadconnectorhq.com/contacts/con_notif_1' => Http::response([
+                'contact' => [
+                    'id'        => 'con_notif_1',
+                    'firstName' => 'Elena',
+                    'lastName'  => 'Vance',
+                    'email'     => 'elena@example.com',
+                    'phone'     => '+13055559988',
+                ],
+            ], 200),
+        ]);
+
+        // First webhook creates customer -> creates 1 database notification
+        $this->postJson(route('api.webhooks.crm.ghl', $integration->webhook_token), [
+            'opportunityId' => 'opp_notif_1',
+            'contactId'     => 'con_notif_1',
+            'locationId'    => 'loc_notif_1',
+        ])->assertStatus(200)->assertJsonPath('status', 'success');
+
+        $customer = Customer::where('company_id', $company->id)
+            ->where('primary_phone', '3055559988')
+            ->firstOrFail();
+
+        $user->refresh();
+        $this->assertCount(1, $user->unreadNotifications);
+        $notif = $user->unreadNotifications->first();
+        $this->assertSame('New GHL customer synced: Elena Vance', $notif->data['message']);
+        $this->assertSame($customer->id, $notif->data['customer_id']);
+
+        // Second webhook for same contact updates existing customer -> does NOT create another notification
+        $this->postJson(route('api.webhooks.crm.ghl', $integration->webhook_token), [
+            'opportunityId' => 'opp_notif_1',
+            'contactId'     => 'con_notif_1',
+            'locationId'    => 'loc_notif_1',
+        ])->assertStatus(200)->assertJsonPath('status', 'success');
+
+        $this->assertCount(1, $user->fresh()->unreadNotifications);
+
+        // Navbar bell in admin layout displays the notification message & customer edit link
+        $page = $this->actingAs($user)->get(route('integrations.index'));
+        $page->assertStatus(200);
+        $page->assertSee('New GHL customer synced: Elena Vance');
+        $page->assertSee(route('customers.edit', $customer->id, false), false);
+    }
 }

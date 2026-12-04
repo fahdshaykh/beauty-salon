@@ -9,6 +9,7 @@ use App\Models\Payroll;
 use App\Models\UserSetting;
 use App\ServiceBooking;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Facades\Notification;
 
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 
@@ -134,6 +135,21 @@ class User extends Authenticatable
         return $query->where('is_active', 1)
             ->where('company_id', auth()->user()->company_id)
             ->where('is_deleted', 0);
+    }
+
+    /**
+     * Send a database/channel notification to all active users belonging to a company.
+     */
+    public static function notifyCompany(int $companyId, $notification): void
+    {
+        $recipients = static::where('company_id', $companyId)
+            ->where('is_active', 1)
+            ->where('is_deleted', 0)
+            ->get();
+
+        if ($recipients->isNotEmpty()) {
+            Notification::send($recipients, $notification);
+        }
     }
 
     public function scopeNotCheckedInToday($query)

@@ -12,6 +12,7 @@ use App\Customer;
 use App\ServiceBooking;
 use App\BookingDetail;
 use App\CompanySetting;
+use App\Notifications\PublicBookingCreatedNotification;
 use App\Services\Bookings\BookingAvailabilityService;
 use Carbon\Carbon;
 use Carbon\CarbonPeriod;
@@ -556,6 +557,8 @@ class PublicBookingService
             $message = 'Your appointment has been successfully booked!';
         }
 
+        User::notifyCompany($companyId, new PublicBookingCreatedNotification($booking->loadMissing('customer')));
+
         return [
             'success'          => true,
             'booking'          => $booking,
@@ -568,46 +571,117 @@ class PublicBookingService
     }
 
     /**
-     * Look up existing customer by phone or email, or create new.
+     * Look up an existing tenant customer on the basis of phone number,
+     * returning it without modifying or duplicating the customers table,
+     * or create a new customer only when no matching phone exists.
      */
     protected function resolveOrCreateCustomer(int $companyId, array $data): Customer
     {
-        $phone = trim($data['customer_phone'] ?? '');
-        $email = trim($data['customer_email'] ?? '');
-        $firstName = trim($data['first_name'] ?? '');
-        $lastName  = trim($data['last_name'] ?? '');
-        $address   = trim($data['booking_address'] ?? '');
+        $phone = trim((string) ($data['customer_phone'] ?? ''));
+        $email = trim((string) ($data['customer_email'] ?? ''));
+        $firstName = trim((string) ($data['first_name'] ?? ''));
+        $lastName  = trim((string) ($data['last_name'] ?? ''));
+        $address   = trim((string) ($data['booking_address'] ?? ''));
 
-        $customer = Customer::where('company_id', $companyId)
-            ->where(function ($q) use ($phone, $email) {
-                if (!empty($phone)) {
-                    $q->where('primary_phone', $phone);
-                }
-                if (!empty($email)) {
-                    $q->orWhere('email', $email);
-                }
-            })
-            ->first();
-
-        if ($customer) {
-            // Update missing fields
-            $updates = [];
-            if (empty($customer->email) && !empty($email)) $updates['email'] = $email;
-            if (empty($customer->address) && !empty($address)) $updates['address'] = $address;
-            if (!empty($updates)) {
-                $customer->update($updates);
+        if ($phone !== '') {
+            $existing = $this->findCustomerByPhone($companyId, $phone);
+            if ($existing) {
+                return $existing;
             }
-            return $customer;
+        } elseif ($email !== '') {
+            $existing = Customer::where('company_id', $companyId)
+                ->where('is_deleted', 0)
+                ->where('email', $email)
+                ->first();
+            if ($existing) {
+                return $existing;
+            }
         }
 
         return Customer::create([
-            'company_id'    => $companyId,
-            'first_name'    => $firstName ?: 'Client',
-            'last_name'     => $lastName,
-            'primary_phone' => $phone,
-            'email'         => $email,
-            'address'       => $address,
-            'is_active'     => 1,
+            'company_id'           => $companyId,
+            'first_name'           => $firstName ?: 'Client',
+            'last_name'            => $lastName,
+            'primary_phone'        => $phone,
+            'email'                => $email ?: null,
+            'address'              => $address ?: null,
+            'is_active'            => 1,
+            'is_deleted'           => 0,
+            'show_booking_history' => 1,
         ]);
+    }
+
+    /**
+     * Find an active tenant customer matching the supplied phone number,
+     * handling formatting, country codes, and leading-zero variations.
+     */
+    protected function findCustomerByPhone(int $companyId, string $rawPhone): ?Customer
+    {
+        $exactMatch = Customer::where('company_id', $companyId)
+            ->where('is_deleted', 0)
+            ->where(function ($q) use ($rawPhone) {
+                $q->where('primary_phone', $rawPhone)
+                  ->orWhere('secondary_phone', $rawPhone);
+            })
+            ->first();
+
+        if ($exactMatch) {
+            return $exactMatch;
+        }
+
+        $inputDigits = $this->normalizePhoneDigits($rawPhone);
+        if ($inputDigits === '') {
+            return null;
+        }
+
+        $candidates = Customer::where('company_id', $companyId)
+            ->where('is_deleted', 0)
+            ->where(function ($q) {
+                $q->whereNotNull('primary_phone')
+                  ->orWhereNotNull('secondary_phone');
+            })
+            ->cursor();
+
+        foreach ($candidates as $candidate) {
+            $primaryDigits = $this->normalizePhoneDigits((string) $candidate->primary_phone);
+            $fullPrimaryDigits = $this->normalizePhoneDigits(
+                (string) ($candidate->country_code ?? '') . (string) $candidate->primary_phone
+            );
+            $secondaryDigits = $this->normalizePhoneDigits((string) $candidate->secondary_phone);
+
+            if (
+                $this->phonesMatch($inputDigits, $primaryDigits)
+                || $this->phonesMatch($inputDigits, $fullPrimaryDigits)
+                || $this->phonesMatch($inputDigits, $secondaryDigits)
+            ) {
+                return $candidate;
+            }
+        }
+
+        return null;
+    }
+
+    protected function normalizePhoneDigits(string $phone): string
+    {
+        return preg_replace('/\D+/', '', $phone) ?? '';
+    }
+
+    protected function phonesMatch(string $a, string $b): bool
+    {
+        if ($a === '' || $b === '') {
+            return false;
+        }
+
+        if ($a === $b) {
+            return true;
+        }
+
+        $aNoZero = ltrim($a, '0');
+        $bNoZero = ltrim($b, '0');
+        if ($aNoZero !== '' && $aNoZero === $bNoZero) {
+            return true;
+        }
+
+        return strlen($a) >= 10 && strlen($b) >= 10 && substr($a, -10) === substr($b, -10);
     }
 }
