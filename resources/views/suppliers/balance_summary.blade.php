@@ -204,19 +204,19 @@
         <div class="card shadow-sm border-0">
             <div class="card-header bg-white border-0 pt-3 px-3 non-printable">
                 <div class="nav-tabs-responsive">
-                    <ul class="nav nav-tabs card-header-tabs flex-nowrap" id="supplierSummaryTabs" role="tablist">
+                    <ul class="nav nav-pills nav-pills-success border-0 flex-nowrap" id="supplierSummaryTabs" role="tablist">
                         <li class="nav-item text-nowrap">
-                            <a class="nav-link font-weight-bold {{ $activeTab === 'ledger' ? 'active' : '' }}" id="ledger-tab" data-toggle="tab" href="#ledger-pane" role="tab" aria-controls="ledger-pane" aria-selected="{{ $activeTab === 'ledger' ? 'true' : 'false' }}">
+                            <a class="nav-link font-weight-bold {{ $activeTab === 'ledger' ? 'active' : '' }}" id="ledger-tab" data-toggle="pill" href="#ledger-pane" role="tab" aria-controls="ledger-pane" aria-selected="{{ $activeTab === 'ledger' ? 'true' : 'false' }}">
                                 <i class="fa fa-book mr-1"></i> Statement of Account (Ledger)
                             </a>
                         </li>
                         <li class="nav-item text-nowrap">
-                            <a class="nav-link font-weight-bold {{ $activeTab === 'purchases' ? 'active' : '' }}" id="purchases-tab" data-toggle="tab" href="#purchases-pane" role="tab" aria-controls="purchases-pane" aria-selected="{{ $activeTab === 'purchases' ? 'true' : 'false' }}">
+                            <a class="nav-link font-weight-bold {{ $activeTab === 'purchases' ? 'active' : '' }}" id="purchases-tab" data-toggle="pill" href="#purchases-pane" role="tab" aria-controls="purchases-pane" aria-selected="{{ $activeTab === 'purchases' ? 'true' : 'false' }}">
                                 <i class="fa fa-shopping-cart mr-1"></i> Purchases ({{ $purchases->total() }})
                             </a>
                         </li>
                         <li class="nav-item text-nowrap">
-                            <a class="nav-link font-weight-bold {{ $activeTab === 'payments' ? 'active' : '' }}" id="payments-tab" data-toggle="tab" href="#payments-pane" role="tab" aria-controls="payments-pane" aria-selected="{{ $activeTab === 'payments' ? 'true' : 'false' }}">
+                            <a class="nav-link font-weight-bold {{ $activeTab === 'payments' ? 'active' : '' }}" id="payments-tab" data-toggle="pill" href="#payments-pane" role="tab" aria-controls="payments-pane" aria-selected="{{ $activeTab === 'payments' ? 'true' : 'false' }}">
                                 <i class="fa fa-money-bill-wave mr-1"></i> Payments ({{ $payments->total() }})
                             </a>
                         </li>
@@ -538,7 +538,7 @@
 }
 
 @media print {
-    .non-printable, .navbar, .sidebar, #app-main-footer, .page-header, .btn, .nav-tabs, .nav-tabs-responsive {
+    .non-printable, .navbar, .sidebar, #app-main-footer, .page-header, .btn, .nav-tabs, .nav-pills, .nav-tabs-responsive {
         display: none !important;
     }
     .main-panel {
@@ -607,7 +607,7 @@ function setDateRange(range) {
 
 // Keep active tab state when switching tabs
 $(document).ready(function() {
-    $('#supplierSummaryTabs a[data-toggle="tab"]').on('shown.bs.tab', function (e) {
+    $('#supplierSummaryTabs a[data-toggle="pill"], #supplierSummaryTabs a[data-toggle="tab"]').on('shown.bs.tab', function (e) {
         var tabId = $(e.target).attr('id');
         var tabName = 'ledger';
         if (tabId === 'purchases-tab') tabName = 'purchases';

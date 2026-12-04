@@ -97,22 +97,37 @@
         @endphp
         <div class="card border-0 shadow-sm" style="border-radius: 14px;">
             <div class="card-header bg-white pt-3 pb-0 border-bottom">
-                <ul class="nav nav-tabs border-0" id="ghlIntegrationTabs" role="tablist">
+                <ul class="nav nav-pills nav-pills-success border-0" id="ghlIntegrationTabs" role="tablist">
                     <li class="nav-item">
                         <a class="nav-link {{ $activeTab === 'connection' ? 'active' : '' }} font-weight-bold"
-                           id="tab-ghl-connection" data-toggle="tab" href="#pane-ghl-connection" role="tab">
+                           id="tab-ghl-connection"
+                           data-toggle="pill"
+                           href="#pane-ghl-connection"
+                           role="tab"
+                           aria-controls="pane-ghl-connection"
+                           aria-selected="{{ $activeTab === 'connection' ? 'true' : 'false' }}">
                             <i class="fas fa-link mr-1"></i> Connection Settings
                         </a>
                     </li>
                     <li class="nav-item">
                         <a class="nav-link {{ $activeTab === 'sync' ? 'active' : '' }} font-weight-bold"
-                           id="tab-ghl-sync" data-toggle="tab" href="#pane-ghl-sync" role="tab">
+                           id="tab-ghl-sync"
+                           data-toggle="pill"
+                           href="#pane-ghl-sync"
+                           role="tab"
+                           aria-controls="pane-ghl-sync"
+                           aria-selected="{{ $activeTab === 'sync' ? 'true' : 'false' }}">
                             <i class="fas fa-sliders-h mr-1"></i> Customer Sync Rules
                         </a>
                     </li>
                     <li class="nav-item">
                         <a class="nav-link {{ $activeTab === 'history' ? 'active' : '' }} font-weight-bold"
-                           id="tab-ghl-history" data-toggle="tab" href="#pane-ghl-history" role="tab">
+                           id="tab-ghl-history"
+                           data-toggle="pill"
+                           href="#pane-ghl-history"
+                           role="tab"
+                           aria-controls="pane-ghl-history"
+                           aria-selected="{{ $activeTab === 'history' ? 'true' : 'false' }}">
                             <i class="fas fa-history mr-1"></i> Synchronization History
                             @php
                                 $failedCount = $syncLogs->where('status', 'failed')->count();
@@ -554,7 +569,7 @@
     if ($('#pane-ghl-sync').hasClass('active')) {
         $('.js-example-basic-multiple').select2({ width: '100%', dropdownAutoWidth: false });
     }
-    $('a[data-toggle="tab"]').on('shown.bs.tab', function (e) {
+    $('a[data-toggle="pill"], a[data-toggle="tab"]').on('shown.bs.tab', function (e) {
         if ($(e.target).attr('href') === '#pane-ghl-sync') {
             $('.js-example-basic-multiple').select2({ width: '100%', dropdownAutoWidth: false });
         }
