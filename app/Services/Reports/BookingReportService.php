@@ -72,7 +72,8 @@ class BookingReportService
         $statusId = $filters['status_id'] ?? null;
         if (!empty($statusId) && !in_array((string) $statusId, ['no', 'no_status', '0'], true)) {
             if ((string) $statusId === 'online' || (string) $statusId === '5') {
-                $query->where('is_online_booking', 1);
+                $query->where('service_status', 1)
+                      ->where('is_online_booking', 1);
             } elseif ((string) $statusId === '1') {
                 $query->where('service_status', 1)
                       ->where('is_online_booking', 0);

@@ -238,6 +238,43 @@ class OnlineBookingStatusTest extends TestCase
             'is_deleted'    => 0,
         ]);
 
+        $onlineBooked = ServiceBooking::create([
+            'company_id'        => $company->id,
+            'customer_id'       => $customerOnline->id,
+            'user_id'           => $user->id,
+            'invoice'           => 2000,
+            'due_date'          => now()->format('Y-m-d'),
+            'due_time'          => '13:00:00',
+            'service_time'      => 45,
+            'total_price'       => 65,
+            'service_status'    => ServiceBooking::STATUS_BOOKED,
+            'is_online_booking' => true,
+        ]);
+        BookingDetail::create(['booking_id' => $onlineBooked->id, 'service_id' => $service->id]);
+
+        $customerOnlineProg = Customer::create([
+            'company_id'    => $company->id,
+            'first_name'    => 'Progress',
+            'last_name'     => 'WebBooker',
+            'primary_phone' => '5553330009',
+            'is_active'     => 1,
+            'is_deleted'    => 0,
+        ]);
+
+        $onlineInProgress = ServiceBooking::create([
+            'company_id'        => $company->id,
+            'customer_id'       => $customerOnlineProg->id,
+            'user_id'           => $user->id,
+            'invoice'           => 2003,
+            'due_date'          => now()->format('Y-m-d'),
+            'due_time'          => '13:30:00',
+            'service_time'      => 45,
+            'total_price'       => 65,
+            'service_status'    => ServiceBooking::STATUS_IN_PROGRESS,
+            'is_online_booking' => true,
+        ]);
+        BookingDetail::create(['booking_id' => $onlineInProgress->id, 'service_id' => $service->id]);
+
         $onlineCompleted = ServiceBooking::create([
             'company_id'        => $company->id,
             'customer_id'       => $customerOnline->id,
@@ -270,7 +307,7 @@ class OnlineBookingStatusTest extends TestCase
         $reportForm->assertStatus(200);
         $reportForm->assertSee('Online Booking');
 
-        // Filter report by status_id = online (catches Completed online booking too!)
+        // Filter report by status_id = online -> ONLY service_status=1 online bookings (excludes In-Progress / Completed!)
         $reportOnline = $this->actingAs($user)->get(route('reports.record_find', [
             'start_date' => now()->format('Y-m-d'),
             'end_date'   => now()->format('Y-m-d'),
@@ -278,10 +315,20 @@ class OnlineBookingStatusTest extends TestCase
         ]));
         $reportOnline->assertStatus(200);
         $reportOnline->assertSee('Web Booker');
+        $reportOnline->assertDontSee('Progress WebBooker');
         $reportOnline->assertDontSee('Desk Booker');
 
-        // Combine status_id=3 (Completed) + booking_source=online
+        // Filter by booking_source = online with status_id = no -> returns ALL online bookings regardless of status
         $reportService = new BookingReportService();
+        $allOnlineBySource = $reportService->getReportData($company->id, [
+            'booking_source' => 'online',
+        ]);
+        $this->assertArrayHasKey(2000, $allOnlineBySource);
+        $this->assertArrayHasKey(2001, $allOnlineBySource);
+        $this->assertArrayHasKey(2003, $allOnlineBySource);
+        $this->assertArrayNotHasKey(2002, $allOnlineBySource);
+
+        // Combine status_id=3 (Completed) + booking_source=online
         $completedOnline = $reportService->getReportData($company->id, [
             'status_id'      => '3',
             'booking_source' => 'online',
