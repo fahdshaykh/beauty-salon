@@ -32,14 +32,6 @@
                             <h4 class="card-title">Customers Listing</h4>
                         </div>
                         <div class="col-md-6"></div>
-                        <div class="col-md-3 mb-3">
-                            @can('export customers')
-                                <div class="text-center" style="float: center;">
-                                    <span data-href="/all-customer-export" id="export" class="btn btn-primary"
-                                        onclick="exportTasks(event.target);">Export Customers</span>
-                                </div>
-                            @endcan
-                        </div>
                     </div>
 
                     <!-- Filter & Search Card -->
@@ -57,14 +49,14 @@
                                 <!-- Source Filter -->
                                 <div class="col-md-3 mt-1">
                                     <label for="crm_source" class="form-label">Source</label>
-                                    <select name="crm_source" id="crm_source" class="form-control">
+                                    <select name="crm_source" id="crm_source" class="js-example-basic-single w-100">
                                         <option value="">All Sources</option>
                                         <option value="direct" {{ request('crm_source') === 'direct' ? 'selected' : '' }}>
                                             Direct / Manual</option>
                                         <option value="ghl" {{ request('crm_source') === 'ghl' ? 'selected' : '' }}>
                                             GoHighLevel (GHL)</option>
-                                        <option value="zoho" {{ request('crm_source') === 'zoho' ? 'selected' : '' }}>Zoho
-                                            CRM</option>
+                                        {{-- <option value="zoho" {{ request('crm_source') === 'zoho' ? 'selected' : '' }}>Zoho
+                                            CRM</option> --}}
                                     </select>
                                 </div>
                                 <!-- Start Date -->
