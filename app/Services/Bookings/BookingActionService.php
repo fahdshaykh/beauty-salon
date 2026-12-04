@@ -268,6 +268,8 @@ class BookingActionService
 
             $booking->service_status = 4; // Cancelled
             $booking->in_progress_at = null;
+            $booking->completed_at = null;
+            $booking->actual_duration_minutes = null;
             $booking->save();
 
             BookingMessage::create([

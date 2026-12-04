@@ -478,7 +478,7 @@
 
                                         <th>Status</th>
 
-                                        <th>Progress / Delay</th>
+                                        <th style="width: 5%;">Progress</th>
 
                                         <th class="text-center" style="width: 80px;">Actions</th>
 
@@ -626,7 +626,7 @@
                                             </div>
                                         </td>
 
-                                        <td class="progress-delay-cell" style="min-width: 125px;">
+                                        <td class="progress-delay-cell" style="min-width: 100px;">
                                             @if((int)$book['service_status'] === 2 && !empty($book['started_at_display']))
                                                 <div class="small font-weight-bold text-dark" title="Started at {{ $book['started_at_full'] ?? $book['started_at_display'] }}">
                                                     <i class="far fa-play-circle text-primary mr-1"></i>Started: {{ $book['started_at_display'] }}
@@ -647,10 +647,35 @@
                                                         @endif
                                                     </div>
                                                 @endif
-                                            @elseif((int)$book['service_status'] === 3 && !empty($book['started_at_display']))
-                                                <small class="text-muted" title="Started at {{ $book['started_at_full'] ?? $book['started_at_display'] }}">
-                                                    <i class="far fa-check-circle text-success mr-1"></i>Started: {{ $book['started_at_display'] }}
-                                                </small>
+                                            @elseif((int)$book['service_status'] === 3)
+                                                @if(!empty($book['started_at_display']))
+                                                    <div class="small text-muted" title="Started at {{ $book['started_at_full'] ?? $book['started_at_display'] }}">
+                                                        <i class="far fa-play-circle text-primary mr-1"></i>Started: {{ $book['started_at_display'] }}
+                                                    </div>
+                                                @endif
+                                                @if(!empty($book['finished_at_display']))
+                                                    <div class="small font-weight-bold text-dark {{ !empty($book['started_at_display']) ? 'mt-1' : '' }}" title="Finished at {{ $book['finished_at_full'] ?? $book['finished_at_display'] }}">
+                                                        <i class="fas fa-flag-checkered text-success mr-1"></i>Finished: {{ $book['finished_at_display'] }}
+                                                    </div>
+                                                @endif
+                                                @if(!empty($book['actual_duration_text']))
+                                                    <div class="mt-1">
+                                                        <span class="badge"
+                                                              style="font-size: 11px; padding: 3px 8px; border-radius: 12px; background: rgba(25, 135, 84, 0.12); color: #157347; border: 1px solid rgba(25, 135, 84, 0.35);"
+                                                              title="Total time taken from In-Progress to Completed">
+                                                            <i class="fas fa-stopwatch mr-1"></i>Taken: {{ $book['actual_duration_text'] }}
+                                                        </span>
+                                                    </div>
+                                                @endif
+                                                @if(empty($book['started_at_display']) && empty($book['finished_at_display']))
+                                                    <span class="text-muted small">—</span>
+                                                @endif
+                                            @elseif((int)$book['service_status'] === 1)
+                                                <span class="badge"
+                                                      style="font-size: 14px; padding: 3px 14px; border-radius: 12px; background: rgba(255, 193, 7, 0.16); color: #92400e; border: 1px solid #f59e0b;"
+                                                      title="Waiting for service to start">
+                                                    <i class="fas fa-hourglass-half mr-1"></i>In Waiting
+                                                </span>
                                             @else
                                                 <span class="text-muted small">—</span>
                                             @endif
@@ -1139,7 +1164,9 @@ $(document).ready(function () {
                 // Update Progress / Delay cell live based on new status
                 const $row = $select.closest('tr');
                 const $progressCell = $row.find('.progress-delay-cell');
-                if (parseInt(status, 10) === 2) {
+                const statusNum = parseInt(status, 10);
+
+                if (statusNum === 2) {
                     if (response.started_at_display) {
                         $progressCell.html(`
                             <div class="small font-weight-bold text-dark">
@@ -1155,8 +1182,24 @@ $(document).ready(function () {
                     $row.removeClass('booking-row-overdue');
                     $select.removeClass('border-danger text-danger font-weight-bold');
                     $row.find('.badge-overdue-container').remove();
-                    if (parseInt(status, 10) === 3 && response.started_at_display) {
-                        $progressCell.html(`<small class="text-muted"><i class="far fa-check-circle text-success mr-1"></i>Started: ${response.started_at_display}</small>`);
+
+                    if (statusNum === 3) {
+                        const startedLine = response.started_at_display
+                            ? `<div class="small text-muted"><i class="far fa-play-circle text-primary mr-1"></i>Started: ${response.started_at_display}</div>`
+                            : '';
+                        const finishedLine = response.completed_at_display
+                            ? `<div class="small font-weight-bold text-dark ${startedLine ? 'mt-1' : ''}"><i class="fas fa-flag-checkered text-success mr-1"></i>Finished: ${response.completed_at_display}</div>`
+                            : '';
+                        const takenBadge = response.actual_duration_text
+                            ? `<div class="mt-1"><span class="badge" style="font-size: 11px; padding: 3px 8px; border-radius: 12px; background: rgba(25, 135, 84, 0.12); color: #157347; border: 1px solid rgba(25, 135, 84, 0.35);"><i class="fas fa-stopwatch mr-1"></i>Taken: ${response.actual_duration_text}</span></div>`
+                            : '';
+                        $progressCell.html((startedLine || finishedLine) ? `${startedLine}${finishedLine}${takenBadge}` : '<span class="text-muted small">—</span>');
+                    } else if (statusNum === 1) {
+                        $progressCell.html(`
+                            <span class="badge" style="font-size: 11px; padding: 3px 8px; border-radius: 12px; background: rgba(255, 193, 7, 0.16); color: #92400e; border: 1px solid #f59e0b;" title="Waiting for service to start">
+                                <i class="fas fa-hourglass-half mr-1"></i>In Waiting
+                            </span>
+                        `);
                     } else {
                         $progressCell.html('<span class="text-muted small">—</span>');
                     }

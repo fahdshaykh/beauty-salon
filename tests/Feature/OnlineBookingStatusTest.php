@@ -697,6 +697,13 @@ class OnlineBookingStatusTest extends TestCase
             'service_status' => ServiceBooking::STATUS_BOOKED,
         ]);
 
+        // 1b. Booked (1) row renders "In Waiting" badge in Progress / Delay column
+        $indexBooked = $this->actingAs($user)->get(route('service-bookings.index'));
+        $indexBooked->assertStatus(200);
+        $indexBooked->assertSee('In Waiting');
+        $indexBooked->assertSee('Progress / Delay');
+        $indexBooked->assertDontSee('Finish Time');
+
         // Transition to In-Progress (2) records in_progress_at
         $toInProgress = $this->actingAs($user)->postJson(route('service-bookings.booking_status'), [
             'id'             => $booking->id,
@@ -769,6 +776,29 @@ class OnlineBookingStatusTest extends TestCase
         ])->assertStatus(200);
 
         $this->assertNull($booking->fresh()->in_progress_at);
+
+        // 4. In-Progress started 75 mins ago -> mark Completed (3) -> records completed_at & actual_duration_minutes (1h 15m)
+        $booking->update([
+            'service_status' => ServiceBooking::STATUS_IN_PROGRESS,
+            'in_progress_at' => now()->subMinutes(75),
+        ]);
+
+        $completeRes = $this->actingAs($user)->postJson(route('service-bookings.booking_status'), [
+            'id'             => $booking->id,
+            'service_status' => ServiceBooking::STATUS_COMPLETED,
+        ]);
+        $completeRes->assertStatus(200)
+            ->assertJson(['actual_duration_text' => '1h 15m']);
+
+        $booking->refresh();
+        $this->assertNotNull($booking->completed_at);
+        $this->assertEquals(75, (int) $booking->actual_duration_minutes);
+
+        $completedIndex = $this->actingAs($user)->get(route('service-bookings.index'));
+        $completedIndex->assertStatus(200);
+        $completedIndex->assertSee('Progress / Delay');
+        $completedIndex->assertSee('Finished: ' . $booking->completed_at->format('h:i A'));
+        $completedIndex->assertSee('Taken: 1h 15m');
     }
 
     public function test_reports_filter_by_is_home_service_boolean_column()

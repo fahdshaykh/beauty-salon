@@ -207,6 +207,10 @@ class BookingQueryService
             $startedAtFull = null;
             $expectedEndDisplay = null;
             $remainingText = '';
+            $finishedAtDisplay = null;
+            $finishedAtFull = null;
+            $actualDurationMinutes = null;
+            $actualDurationText = null;
 
             // Always expose recorded start time when present (e.g. In-Progress or Completed)
             if (!empty($value->in_progress_at)) {
@@ -219,6 +223,33 @@ class BookingQueryService
                 }
             } else {
                 $recordedStart = null;
+            }
+
+            if ((int)$value->service_status === 3) {
+                try {
+                    $finishedAt = !empty($value->completed_at)
+                        ? Carbon::parse($value->completed_at)
+                        : ($value->updated_at ? Carbon::parse($value->updated_at) : null);
+
+                    if ($finishedAt) {
+                        $finishedAtDisplay = $finishedAt->format('h:i A');
+                        $finishedAtFull = $finishedAt->format('M d, Y h:i A');
+
+                        if ($value->actual_duration_minutes !== null) {
+                            $actualDurationMinutes = (int) $value->actual_duration_minutes;
+                            $actualDurationText = $actualDurationMinutes === 0
+                                ? '<1m'
+                                : $this->formatDurationText($actualDurationMinutes);
+                        } elseif ($recordedStart) {
+                            $actualDurationMinutes = max(0, (int) $recordedStart->diffInMinutes($finishedAt));
+                            $actualDurationText = $actualDurationMinutes === 0
+                                ? '<1m'
+                                : $this->formatDurationText($actualDurationMinutes);
+                        }
+                    }
+                } catch (\Exception $e) {
+                    // Ignore parse errors
+                }
             }
 
             if ((int)$value->service_status === 2) {
@@ -282,11 +313,16 @@ class BookingQueryService
                 'due_time'             => $value->due_time,
                 'service_time'         => $value->service_time,
                 'service_status'       => $value->service_status,
-                'in_progress_at'       => $value->in_progress_at,
-                'started_at_display'   => $startedAtDisplay,
-                'started_at_full'      => $startedAtFull,
-                'expected_end_display' => $expectedEndDisplay,
-                'remaining_text'       => $remainingText,
+                'in_progress_at'          => $value->in_progress_at,
+                'started_at_display'      => $startedAtDisplay,
+                'started_at_full'         => $startedAtFull,
+                'expected_end_display'    => $expectedEndDisplay,
+                'remaining_text'          => $remainingText,
+                'completed_at'            => $value->completed_at,
+                'finished_at_display'     => $finishedAtDisplay,
+                'finished_at_full'        => $finishedAtFull,
+                'actual_duration_minutes' => $actualDurationMinutes,
+                'actual_duration_text'    => $actualDurationText,
                 'is_online_booking'    => (bool) ($value->is_online_booking ?? false),
                 'is_home_service'      => (int) ($value->is_home_service ?? 0),
                 'booking_address'      => $value->booking_address,

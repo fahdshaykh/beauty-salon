@@ -673,8 +673,10 @@ class ServiceBookingController extends Controller
 
         if ($booking) {
             $booking->update([
-                'service_status' => '4',
-                'in_progress_at' => null,
+                'service_status'          => '4',
+                'in_progress_at'          => null,
+                'completed_at'            => null,
+                'actual_duration_minutes' => null,
             ]);
             $this->notificationService->deleteGoogleCalendarEvent($booking->id, auth()->user()->company_id);
         }
@@ -804,15 +806,11 @@ class ServiceBookingController extends Controller
             return response()->json(['error' => 'Booking not found'], 404);
         }
 
-        $update = [
+        $timing = $this->resolveTimingColumns($booking, (int) $status);
+        $update = array_merge([
             'service_status' => $status,
             'updated_at'     => now(),
-        ];
-
-        $inProgressAt = $this->resolveInProgressTimestamp($booking, (int) $status);
-        if ((int) $status === ServiceBooking::STATUS_IN_PROGRESS || in_array((int) $status, [ServiceBooking::STATUS_BOOKED, ServiceBooking::STATUS_CANCELLED], true)) {
-            $update['in_progress_at'] = $inProgressAt;
-        }
+        ], $timing);
 
         if (!empty($payment_method)) {
             $totalWithVat = (float)($booking->total_price ?? 0) + (float)($booking->vat ?? 0);
@@ -1153,10 +1151,11 @@ class ServiceBookingController extends Controller
             'updated_at'     => now(),
         ];
 
-        $inProgressAt = $this->resolveInProgressTimestamp($booking, $status);
-        if ($status === ServiceBooking::STATUS_IN_PROGRESS || in_array($status, [ServiceBooking::STATUS_BOOKED, ServiceBooking::STATUS_CANCELLED], true)) {
-            $updateData['in_progress_at'] = $inProgressAt;
-        }
+        $timing = $this->resolveTimingColumns($booking, $status);
+        $updateData = array_merge([
+            'service_status' => $status,
+            'updated_at'     => now(),
+        ], $timing);
 
         $affected = DB::table('service_bookings')
             ->where('id', $id)
@@ -1174,18 +1173,32 @@ class ServiceBookingController extends Controller
                 $this->notificationService->sendCompletionEmail($id, auth()->user()->company_id);
             }
 
-            $startedAt = $inProgressAt ? Carbon::parse($inProgressAt) : null;
+            $startedAt = !empty($timing['in_progress_at']) ? Carbon::parse($timing['in_progress_at']) : null;
+            $completedAt = !empty($timing['completed_at']) ? Carbon::parse($timing['completed_at']) : null;
             $serviceTime = (int) ($booking->service_time ?? 30);
             if ($serviceTime <= 0) {
                 $serviceTime = 30;
             }
 
+            $actualMinutes = $timing['actual_duration_minutes'] ?? null;
+            $actualDurationText = null;
+            if ($startedAt && $completedAt) {
+                $mins = $actualMinutes !== null ? (int) $actualMinutes : (int) $startedAt->diffInMinutes($completedAt);
+                $actualDurationText = $mins === 0 ? '<1m' : ($mins >= 60
+                    ? floor($mins / 60) . 'h' . ($mins % 60 > 0 ? ' ' . ($mins % 60) . 'm' : '')
+                    : $mins . 'm');
+            }
+
             return response()->json([
-                'success'              => 'Status changed successfully.',
-                'in_progress_at'       => $startedAt ? $startedAt->toIso8601String() : null,
-                'started_at_display'   => $startedAt ? $startedAt->format('h:i A') : null,
-                'expected_end_display' => $startedAt ? $startedAt->copy()->addMinutes($serviceTime)->format('h:i A') : null,
-                'service_time'         => $serviceTime,
+                'success'                 => 'Status changed successfully.',
+                'in_progress_at'          => $startedAt ? $startedAt->toIso8601String() : null,
+                'started_at_display'      => $startedAt ? $startedAt->format('h:i A') : null,
+                'expected_end_display'    => $startedAt ? $startedAt->copy()->addMinutes($serviceTime)->format('h:i A') : null,
+                'completed_at'            => $completedAt ? $completedAt->toIso8601String() : null,
+                'completed_at_display'    => $completedAt ? $completedAt->format('h:i A') : null,
+                'actual_duration_minutes' => $actualMinutes,
+                'actual_duration_text'    => $actualDurationText,
+                'service_time'            => $serviceTime,
             ]);
         }
 
@@ -1193,22 +1206,42 @@ class ServiceBookingController extends Controller
     }
 
     /**
-     * Resolve in_progress_at timestamp cleanly across status transitions.
+     * Resolve in_progress_at, completed_at, and actual_duration_minutes across status transitions.
      */
-    protected function resolveInProgressTimestamp(object $booking, int $newStatus)
+    protected function resolveTimingColumns(object $booking, int $newStatus): array
     {
         if ($newStatus === ServiceBooking::STATUS_IN_PROGRESS) {
-            if ((int) $booking->service_status === ServiceBooking::STATUS_IN_PROGRESS && !empty($booking->in_progress_at)) {
-                return $booking->in_progress_at;
-            }
-            return now();
+            $startedAt = ((int) $booking->service_status === ServiceBooking::STATUS_IN_PROGRESS && !empty($booking->in_progress_at))
+                ? $booking->in_progress_at
+                : now();
+
+            return [
+                'in_progress_at'          => $startedAt,
+                'completed_at'            => null,
+                'actual_duration_minutes' => null,
+            ];
         }
 
-        if (in_array($newStatus, [ServiceBooking::STATUS_BOOKED, ServiceBooking::STATUS_CANCELLED], true)) {
-            return null;
+        if ($newStatus === ServiceBooking::STATUS_COMPLETED) {
+            $completedAt = ((int) $booking->service_status === ServiceBooking::STATUS_COMPLETED && !empty($booking->completed_at))
+                ? Carbon::parse($booking->completed_at)
+                : now();
+
+            $startedAt = !empty($booking->in_progress_at) ? Carbon::parse($booking->in_progress_at) : null;
+            $actualMinutes = $startedAt ? (int) $startedAt->diffInMinutes($completedAt) : null;
+
+            return [
+                'in_progress_at'          => $booking->in_progress_at ?? null,
+                'completed_at'            => $completedAt,
+                'actual_duration_minutes' => $actualMinutes,
+            ];
         }
 
-        return $booking->in_progress_at ?? null;
+        return [
+            'in_progress_at'          => null,
+            'completed_at'            => null,
+            'actual_duration_minutes' => null,
+        ];
     }
 
     public function check_credits()

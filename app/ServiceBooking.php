@@ -18,6 +18,7 @@ class ServiceBooking extends Model
         'is_online_booking' => 'boolean',
         'is_home_service'   => 'boolean',
         'in_progress_at'    => 'datetime',
+        'completed_at'      => 'datetime',
     ];
 
     /**
