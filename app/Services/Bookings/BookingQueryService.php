@@ -104,6 +104,24 @@ class BookingQueryService
             }
         }
 
+        // Apply optional delayed_only filter ('1' = Delayed In-Progress Only, '0' = On-Time In-Progress Only)
+        $delayedOnly = $request->input('delayed_only');
+        if ($delayedOnly !== null && $delayedOnly !== '' && !in_array((string) $delayedOnly, ['no', 'all'], true)) {
+            $nowStr = now()->format('Y-m-d H:i:s');
+            $query->where('service_status', ServiceBooking::STATUS_IN_PROGRESS);
+            if ((string) $delayedOnly === '1') {
+                $query->whereRaw(
+                    "DATE_ADD(COALESCE(in_progress_at, updated_at), INTERVAL COALESCE(NULLIF(service_time, 0), 30) MINUTE) < ?",
+                    [$nowStr]
+                );
+            } elseif ((string) $delayedOnly === '0') {
+                $query->whereRaw(
+                    "DATE_ADD(COALESCE(in_progress_at, updated_at), INTERVAL COALESCE(NULLIF(service_time, 0), 30) MINUTE) >= ?",
+                    [$nowStr]
+                );
+            }
+        }
+
         // Apply invoice filter
         if ($request->filled('invoice')) {
             $invoice = trim($request->input('invoice'));

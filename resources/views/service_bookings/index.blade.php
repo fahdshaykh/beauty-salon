@@ -364,7 +364,7 @@
 
                             <div class="row g-3 mt-2">
                                 <!-- Booking Source Filter -->
-                                <div class="col-md-6">
+                                <div class="col-md-4">
                                     <label for="booking_source" class="form-label">Booking Source</label>
                                     <select name="booking_source" id="booking_source" class="js-example-basic-single w-100">
                                         <option value="">All Booking Sources</option>
@@ -374,12 +374,22 @@
                                 </div>
 
                                 <!-- Service Location (is_home_service) Filter -->
-                                <div class="col-md-6">
+                                <div class="col-md-4">
                                     <label for="is_home_service" class="form-label">Service Location</label>
                                     <select name="is_home_service" id="is_home_service" class="js-example-basic-single w-100">
                                         <option value="">All Service Locations</option>
                                         <option value="1" {{ (string) request('is_home_service') === '1' ? 'selected' : '' }}>Home Service Only</option>
                                         <option value="0" {{ (string) request('is_home_service') === '0' ? 'selected' : '' }}>At Shop / Office Only</option>
+                                    </select>
+                                </div>
+
+                                <!-- Delayed In-Progress Filter -->
+                                <div class="col-md-4">
+                                    <label for="delayed_only" class="form-label">Progress / Delay</label>
+                                    <select name="delayed_only" id="delayed_only" class="js-example-basic-single w-100">
+                                        <option value="">All Progress States</option>
+                                        <option value="1" {{ (string) request('delayed_only') === '1' ? 'selected' : '' }}>Delayed In-Progress Only</option>
+                                        <option value="0" {{ (string) request('delayed_only') === '0' ? 'selected' : '' }}>On-Time In-Progress Only</option>
                                     </select>
                                 </div>
                             </div>
@@ -709,7 +719,7 @@
                                     @empty
 
                                     <tr style="text-align: center">
-                                        <td colspan='10'> No Data Available</td>
+                                        <td colspan='11'> No Data Available</td>
                                     </tr>
 
                                     @endforelse

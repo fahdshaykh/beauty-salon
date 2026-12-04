@@ -722,10 +722,45 @@ class OnlineBookingStatusTest extends TestCase
             'updated_at'     => now(),
         ]);
 
+        // Also create an On-Time In-Progress booking and a Booked booking for delayed_only filter testing
+        $onTimeCustomer = Customer::create([
+            'company_id'    => $company->id,
+            'first_name'    => 'OnTime',
+            'last_name'     => 'Runner',
+            'primary_phone' => '5553332222',
+            'is_active'     => 1,
+            'is_deleted'    => 0,
+        ]);
+        ServiceBooking::create([
+            'company_id'     => $company->id,
+            'customer_id'    => $onTimeCustomer->id,
+            'user_id'        => $user->id,
+            'invoice'        => 4002,
+            'due_date'       => now()->format('Y-m-d'),
+            'due_time'       => '09:00:00',
+            'service_time'   => 30,
+            'total_price'    => 65,
+            'service_status' => ServiceBooking::STATUS_IN_PROGRESS,
+            'in_progress_at' => now()->subMinutes(5),
+        ]);
+
         $indexDelayed = $this->actingAs($user)->get(route('service-bookings.index'));
         $indexDelayed->assertStatus(200);
         $indexDelayed->assertSee('Delayed +20m');
+        $indexDelayed->assertSee('Delayed In-Progress Only');
         $indexDelayed->assertDontSee('in-service-badge');
+
+        // Filter delayed_only=1 returns ONLY the delayed booking (Progress Tracker), excluding OnTime Runner
+        $delayedFilterRes = $this->actingAs($user)->get(route('service-bookings.index', ['delayed_only' => '1']));
+        $delayedFilterRes->assertStatus(200);
+        $delayedFilterRes->assertSee('Progress Tracker');
+        $delayedFilterRes->assertDontSee('OnTime Runner');
+
+        // Filter delayed_only=0 returns ONLY the on-time in-progress booking (OnTime Runner)
+        $onTimeFilterRes = $this->actingAs($user)->get(route('service-bookings.index', ['delayed_only' => '0']));
+        $onTimeFilterRes->assertStatus(200);
+        $onTimeFilterRes->assertSee('OnTime Runner');
+        $onTimeFilterRes->assertDontSee('Progress Tracker');
 
         // 3. Moving back to Booked (1) clears in_progress_at
         $this->actingAs($user)->postJson(route('service-bookings.booking_status'), [
