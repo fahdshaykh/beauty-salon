@@ -74,7 +74,8 @@ class BookingQueryService
         if ($request->filled('status')) {
             $status = (string) $request->input('status');
             if ($status === 'online' || $status === '5') {
-                $query->where('is_online_booking', 1);
+                $query->where('service_status', 1)
+                      ->where('is_online_booking', 1);
             } elseif ($status === '1') {
                 $query->where('service_status', 1)
                       ->where('is_online_booking', 0);
@@ -84,12 +85,22 @@ class BookingQueryService
         }
 
         // Apply optional booking_source filter ('online' | 'manual')
-        if ($request->filled('booking_source')) {
-            $source = $request->input('booking_source');
+        $source = $request->input('booking_source');
+        if ($source !== null && $source !== '' && !in_array((string) $source, ['no', 'all'], true)) {
             if ($source === 'online') {
                 $query->where('is_online_booking', 1);
             } elseif ($source === 'manual') {
                 $query->where('is_online_booking', 0);
+            }
+        }
+
+        // Apply optional is_home_service filter ('1' = Home Service, '0' = At Shop / Office)
+        $isHomeService = $request->input('is_home_service');
+        if ($isHomeService !== null && $isHomeService !== '' && !in_array((string) $isHomeService, ['no', 'all'], true)) {
+            if (in_array((string) $isHomeService, ['1', 'true', 'home'], true)) {
+                $query->where('is_home_service', 1);
+            } elseif (in_array((string) $isHomeService, ['0', 'false', 'shop'], true)) {
+                $query->where('is_home_service', 0);
             }
         }
 
@@ -124,7 +135,7 @@ class BookingQueryService
 
         $row = $query->selectRaw("
             COUNT(*) as total,
-            SUM(CASE WHEN is_online_booking = 1 THEN 1 ELSE 0 END) as online_total,
+            SUM(CASE WHEN service_status = 1 AND is_online_booking = 1 THEN 1 ELSE 0 END) as online_total,
             SUM(CASE WHEN service_status = 1 AND is_online_booking = 0 THEN 1 ELSE 0 END) as booked_total,
             SUM(CASE WHEN service_status = 2 THEN 1 ELSE 0 END) as in_progress_total,
             SUM(CASE WHEN service_status = 3 THEN 1 ELSE 0 END) as completed_total,

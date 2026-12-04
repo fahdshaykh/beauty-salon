@@ -362,6 +362,28 @@
                                 </div>
                             </div>
 
+                            <div class="row g-3 mt-2">
+                                <!-- Booking Source Filter -->
+                                <div class="col-md-6">
+                                    <label for="booking_source" class="form-label">Booking Source</label>
+                                    <select name="booking_source" id="booking_source" class="js-example-basic-single w-100">
+                                        <option value="">All Booking Sources</option>
+                                        <option value="online" {{ request('booking_source') === 'online' ? 'selected' : '' }}>Online Booking Only</option>
+                                        <option value="manual" {{ request('booking_source') === 'manual' ? 'selected' : '' }}>Company / In-House Only</option>
+                                    </select>
+                                </div>
+
+                                <!-- Service Location (is_home_service) Filter -->
+                                <div class="col-md-6">
+                                    <label for="is_home_service" class="form-label">Service Location</label>
+                                    <select name="is_home_service" id="is_home_service" class="js-example-basic-single w-100">
+                                        <option value="">All Service Locations</option>
+                                        <option value="1" {{ (string) request('is_home_service') === '1' ? 'selected' : '' }}>Home Service Only</option>
+                                        <option value="0" {{ (string) request('is_home_service') === '0' ? 'selected' : '' }}>At Shop / Office Only</option>
+                                    </select>
+                                </div>
+                            </div>
+
                             
 
                             <div class="row g-3 mt-2 align-items-end">

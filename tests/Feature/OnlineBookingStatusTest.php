@@ -214,6 +214,25 @@ class OnlineBookingStatusTest extends TestCase
         $resManual->assertSee('Manual Client');
         $resManual->assertSee('At Shop / Office');
         $resManual->assertDontSee('Online Client');
+
+        // Filter form renders Booking Source & Service Location dropdowns and filters cleanly
+        $resManual->assertSee('All Booking Sources');
+        $resManual->assertSee('All Service Locations');
+
+        $resHomeOnly = $this->actingAs($user)->get(route('service-bookings.index', ['is_home_service' => '1']));
+        $resHomeOnly->assertStatus(200);
+        $resHomeOnly->assertSee('Online Client');
+        $resHomeOnly->assertDontSee('Manual Client');
+
+        $resShopOnly = $this->actingAs($user)->get(route('service-bookings.index', ['is_home_service' => '0']));
+        $resShopOnly->assertStatus(200);
+        $resShopOnly->assertSee('Manual Client');
+        $resShopOnly->assertDontSee('Online Client');
+
+        $resSourceOnline = $this->actingAs($user)->get(route('service-bookings.index', ['booking_source' => 'online']));
+        $resSourceOnline->assertStatus(200);
+        $resSourceOnline->assertSee('Online Client');
+        $resSourceOnline->assertDontSee('Manual Client');
     }
 
     public function test_reports_filter_by_online_booking_and_booking_source_separately()
