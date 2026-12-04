@@ -239,6 +239,27 @@
         color: #ffffff;
         font-weight: 600;
     }
+    /* Compact Select2 styling inside Assign To column */
+    .assign-user-cell .select2-container {
+        min-width: 145px;
+    }
+    .assign-user-cell .select2-container--default .select2-selection--single {
+        height: 32px !important;
+        border: 1px solid #ced4da !important;
+        border-radius: 6px !important;
+        display: flex;
+        align-items: center;
+    }
+    .assign-user-cell .select2-container--default .select2-selection--single .select2-selection__rendered {
+        line-height: 30px !important;
+        font-size: 12.5px !important;
+        padding-left: 8px !important;
+        padding-right: 24px !important;
+        color: #1e293b !important;
+    }
+    .assign-user-cell .select2-container--default .select2-selection--single .select2-selection__arrow {
+        height: 30px !important;
+    }
 </style>
 
 <div class="main-panel">
@@ -491,12 +512,33 @@
                                     <?php $num = 1; ?>
 
                                     @forelse($data_array as $key => $book)
+                                    @php
+                                        $isAdmin = auth()->user()->hasRole('admin');
+                                    @endphp
 
                                     <tr class="{{ !empty($book['is_overdue']) ? 'booking-row-overdue' : '' }}">
 
                                         <td>{{$book['invoice']}}</td>
 
-                                        <td>{{$book['user_name']}}</td>
+                                        <td class="assign-user-cell" style="min-width: 155px;">
+                                            @if($isAdmin)
+                                                <select id="assign_user_{{ $book['id'] }}"
+                                                        class="form-control form-control-sm js-example-basic-single assign-user-select w-100"
+                                                        data-booking_id="{{ $book['id'] }}"
+                                                        data-previous_user_id="{{ $book['user_id'] ?? '' }}"
+                                                        autocomplete="off"
+                                                        onchange="assignBookingUser(this);"
+                                                        style="width: 100%;">
+                                                    @foreach($users as $staff)
+                                                        <option value="{{ $staff->id }}" {{ (int)($book['user_id'] ?? 0) === (int)$staff->id ? 'selected' : '' }}>
+                                                            {{ $staff->name }}
+                                                        </option>
+                                                    @endforeach
+                                                </select>
+                                            @else
+                                                {{$book['user_name']}}
+                                            @endif
+                                        </td>
 
                                         <td>{{$book['customer_name']}}</td>
 
@@ -565,7 +607,6 @@
 
                                                 $currentStatus = (int) $book['service_status'];
                                                 $isFinal       = in_array($currentStatus, [3, 4]);   // Completed or Cancel
-                                                $isAdmin       = auth()->user()->hasRole('admin'); // <-- change to your role name
 
                                                 $statusColorClass = match ($currentStatus) {
                                                     2 => 'status-inprogress',
@@ -609,7 +650,7 @@
 
                                             </div>
 
-                                            <div class="mt-1 service-mode-badge">
+                                            <div class="mt-1 service-mode-badge" style="margin-left: 12px;">
                                                 @if(!empty($book['is_home_service']))
                                                     <span class="badge text-warning border border-warning"
                                                           style="font-size: 11px; padding: 2px 7px; border-radius: 12px; background: rgba(255, 193, 7, 0.12);"
@@ -1089,6 +1130,52 @@ $(document).ready(function () {
         originalStatus[bookingId] = $select.val();
     });
 
+    // 1b. Admin-only Assign To Select2 AJAX update
+    window.assignBookingUser = function (selectEl) {
+        const $select = $(selectEl);
+        const bookingId = String($select.attr('data-booking_id') || '');
+        const newUserId = String($select.val() || '');
+        const prevUserId = String($select.attr('data-previous_user_id') || '');
+
+        if (!bookingId || !newUserId || newUserId === prevUserId || $select.data('assigning')) {
+            return;
+        }
+
+        $select.data('assigning', true);
+
+        $.ajax({
+            type: "POST",
+            url: `{{ url('service-bookings') }}/${bookingId}/assign-user`,
+            data: {
+                user_id: newUserId,
+                _token: "{{ csrf_token() }}"
+            },
+            success: function (response) {
+                $select.attr('data-previous_user_id', newUserId);
+                $select.data('previous_user_id', newUserId);
+                iziToast.success({
+                    title: 'Assigned',
+                    message: response.success || 'Employee assigned successfully.',
+                    position: 'topRight'
+                });
+            },
+            error: function (xhr) {
+                $select.val(prevUserId);
+                if (typeof $.fn.select2 === 'function') {
+                    $select.trigger('change.select2');
+                }
+                iziToast.error({
+                    title: 'Failed',
+                    message: xhr.responseJSON?.error || xhr.responseJSON?.message || 'Failed to reassign user.',
+                    position: 'topRight'
+                });
+            },
+            complete: function () {
+                $select.data('assigning', false);
+            }
+        });
+    };
+
     // 2. Change handler
     window.changeLevel = function (level) {
         const $select = $(level);
@@ -1226,7 +1313,7 @@ $(document).ready(function () {
         e.preventDefault();
 
         const bookingId = $('#cancel-booking-id').val();
-        const $select = $(`select[data-booking_id="${bookingId}"]`);
+        const $select = $(`select.booking-status-select[data-booking_id="${bookingId}"]`);
 
         $.ajax({
             url: "{{ route('service-bookings.cancel') }}",
@@ -1341,7 +1428,7 @@ $(document).ready(function () {
         e.preventDefault();
 
         const bookingId = $('#invoice').val();
-        const $select = $(`select[data-booking_id="${bookingId}"]`);
+        const $select = $(`select.booking-status-select[data-booking_id="${bookingId}"]`);
         const formData = new FormData(this);
         const $btn = $('#btn-submit-payment');
 
@@ -1607,7 +1694,7 @@ $(document).ready(function () {
             const bookingId = $(idField).val();
             if (!bookingId) return;
 
-            const $select = $(`select[data-booking_id="${bookingId}"]`);
+            const $select = $(`select.booking-status-select[data-booking_id="${bookingId}"]`);
             const orig = originalStatus[bookingId];
 
             if (orig !== undefined) {

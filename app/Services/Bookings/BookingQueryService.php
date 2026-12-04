@@ -299,6 +299,7 @@ class BookingQueryService
                 'primary_phone'        => optional($value->customer)->primary_phone,
                 'customer_address'     => optional($value->customer)->address,
                 'customer_zip'         => optional($value->customer)->zip,
+                'user_id'              => $value->user_id,
                 'user_name'            => optional($value->user)->name,
                 'price_type'           => $value->price_type,
                 'total_price'          => $value->total_price,

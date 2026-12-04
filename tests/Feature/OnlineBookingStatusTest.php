@@ -894,4 +894,144 @@ class OnlineBookingStatusTest extends TestCase
         $this->assertStringContainsString('Home Service', $csvContent);
         $this->assertStringNotContainsString('Shop Client', $csvContent);
     }
+
+    public function test_admin_only_select2_assign_user_dropdown_and_endpoint()
+    {
+        [$company, $admin, $service] = $this->createTenantWithService();
+
+        $staff = User::create([
+            'company_id' => $company->id,
+            'name'       => 'Second Stylist',
+            'email'      => 'stylist_' . uniqid() . '@example.com',
+            'password'   => Hash::make('password'),
+            'is_active'  => 1,
+            'is_deleted' => 0,
+        ]);
+
+        $staffRole = Role::firstOrCreate([
+            'name'       => 'employee',
+            'guard_name' => 'web',
+            'company_id' => $company->id,
+        ]);
+        $viewPerm = Permission::firstOrCreate(['name' => 'view bookings', 'guard_name' => 'web']);
+        $staffRole->givePermissionTo($viewPerm);
+        app(PermissionRegistrar::class)->setPermissionsTeamId($company->id);
+        $staff->assignRole($staffRole);
+        app(PermissionRegistrar::class)->forgetCachedPermissions();
+
+        $customer = Customer::create([
+            'company_id'    => $company->id,
+            'first_name'    => 'Assign',
+            'last_name'     => 'Target',
+            'primary_phone' => '5558881111',
+            'is_active'     => 1,
+            'is_deleted'    => 0,
+        ]);
+
+        $booking = ServiceBooking::create([
+            'company_id'     => $company->id,
+            'customer_id'    => $customer->id,
+            'user_id'        => $staff->id,
+            'invoice'        => 6001,
+            'due_date'       => now()->format('Y-m-d'),
+            'due_time'       => '14:00:00',
+            'service_time'   => 30,
+            'total_price'    => 65,
+            'service_status' => ServiceBooking::STATUS_BOOKED,
+        ]);
+
+        // 1. Admin sees Select2 assign-user-select dropdown in Assign To column
+        $adminIndex = $this->actingAs($admin)->get(route('service-bookings.index'));
+        $adminIndex->assertStatus(200);
+        $adminIndex->assertSee('assign-user-select');
+        $adminIndex->assertSee('Second Stylist');
+
+        // 2. Admin can reassign booking to $admin
+        $reassignRes = $this->actingAs($admin)->postJson(route('service-bookings.assign_user', $booking->id), [
+            'user_id' => $admin->id,
+        ]);
+        $reassignRes->assertStatus(200)->assertJson(['user_id' => $admin->id]);
+        $this->assertSame($admin->id, (int) $booking->fresh()->user_id);
+
+        // Reassign back to $staff so $staff can view their scoped booking
+        $this->actingAs($admin)->postJson(route('service-bookings.assign_user', $booking->id), [
+            'user_id' => $staff->id,
+        ])->assertStatus(200);
+
+        // 3. Non-admin staff does NOT see assign-user-select and gets 403 on assign_user endpoint
+        $staffIndex = $this->actingAs($staff)->get(route('service-bookings.index'));
+        $staffIndex->assertStatus(200);
+        $staffIndex->assertDontSee('assign-user-select');
+        $staffIndex->assertSee('Second Stylist');
+
+        $forbiddenRes = $this->actingAs($staff)->postJson(route('service-bookings.assign_user', $booking->id), [
+            'user_id' => $admin->id,
+        ]);
+        $forbiddenRes->assertStatus(403);
+    }
+
+    public function test_reassigning_one_booking_user_does_not_modify_other_bookings_and_renders_unique_select_ids()
+    {
+        [$company, $admin] = $this->createTenantWithService();
+
+        $staff = User::create([
+            'company_id' => $company->id,
+            'name'       => 'Isolated Stylist',
+            'email'      => 'iso_stylist_' . uniqid() . '@example.com',
+            'password'   => Hash::make('password'),
+            'is_active'  => 1,
+            'is_deleted' => 0,
+        ]);
+
+        $customer = Customer::create([
+            'company_id'    => $company->id,
+            'first_name'    => 'Multi',
+            'last_name'     => 'Row',
+            'primary_phone' => '5559992222',
+            'is_active'     => 1,
+            'is_deleted'    => 0,
+        ]);
+
+        $bookingA = ServiceBooking::create([
+            'company_id'     => $company->id,
+            'customer_id'    => $customer->id,
+            'user_id'        => $admin->id,
+            'invoice'        => 7001,
+            'due_date'       => now()->format('Y-m-d'),
+            'due_time'       => '10:00:00',
+            'service_time'   => 30,
+            'total_price'    => 50,
+            'service_status' => ServiceBooking::STATUS_BOOKED,
+        ]);
+
+        $bookingB = ServiceBooking::create([
+            'company_id'     => $company->id,
+            'customer_id'    => $customer->id,
+            'user_id'        => $admin->id,
+            'invoice'        => 7002,
+            'due_date'       => now()->format('Y-m-d'),
+            'due_time'       => '11:00:00',
+            'service_time'   => 30,
+            'total_price'    => 50,
+            'service_status' => ServiceBooking::STATUS_BOOKED,
+        ]);
+
+        // Reassign only bookingA to $staff
+        $this->actingAs($admin)->postJson(route('service-bookings.assign_user', $bookingA->id), [
+            'user_id' => $staff->id,
+        ])->assertStatus(200)->assertJson(['user_id' => $staff->id]);
+
+        $this->assertSame($staff->id, (int) $bookingA->fresh()->user_id);
+        $this->assertSame($admin->id, (int) $bookingB->fresh()->user_id);
+
+        // Index renders unique assign_user_<id> selects with independent previous/selected user state
+        $response = $this->actingAs($admin)->get(route('service-bookings.index'));
+        $response->assertStatus(200);
+        $response->assertSee('id="assign_user_' . $bookingA->id . '"', false);
+        $response->assertSee('id="assign_user_' . $bookingB->id . '"', false);
+        $response->assertSee('data-booking_id="' . $bookingA->id . '"', false);
+        $response->assertSee('data-previous_user_id="' . $staff->id . '"', false);
+        $response->assertSee('data-booking_id="' . $bookingB->id . '"', false);
+        $response->assertSee('data-previous_user_id="' . $admin->id . '"', false);
+    }
 }

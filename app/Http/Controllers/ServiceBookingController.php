@@ -1206,6 +1206,49 @@ class ServiceBookingController extends Controller
     }
 
     /**
+     * Reassign a booking to another active company user (admin role only).
+     */
+    public function assignUser(Request $request, $id)
+    {
+        if (!auth()->user()->hasRole('admin')) {
+            return response()->json(['error' => 'Only administrators can reassign bookings.'], 403);
+        }
+
+        $this->validate($request, [
+            'user_id' => 'required|integer',
+        ]);
+
+        $companyId = auth()->user()->company_id;
+
+        $booking = ServiceBooking::where('id', $id)
+            ->where('company_id', $companyId)
+            ->firstOrFail();
+
+        $assignedUser = User::where('id', (int) $request->user_id)
+            ->where('company_id', $companyId)
+            ->where('is_active', 1)
+            ->where('is_deleted', 0)
+            ->first();
+
+        if (!$assignedUser) {
+            return response()->json(['error' => 'Selected employee is not valid for this company.'], 422);
+        }
+
+        $booking->user_id = $assignedUser->id;
+        $booking->save();
+
+        if ((int) $booking->service_status !== ServiceBooking::STATUS_CANCELLED) {
+            $this->notificationService->syncGoogleCalendarEvent($booking->id, $companyId);
+        }
+
+        return response()->json([
+            'success'   => 'Booking assigned to ' . $assignedUser->name . '.',
+            'user_id'   => $assignedUser->id,
+            'user_name' => $assignedUser->name,
+        ]);
+    }
+
+    /**
      * Resolve in_progress_at, completed_at, and actual_duration_minutes across status transitions.
      */
     protected function resolveTimingColumns(object $booking, int $newStatus): array
