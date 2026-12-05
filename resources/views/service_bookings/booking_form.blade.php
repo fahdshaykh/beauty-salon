@@ -359,7 +359,7 @@
                     Payment Method <span class="text-danger">*</span>
                 </label>
                 <select class="form-control" name="payment_method" id="advance_payment_method">
-                    <option value="">-- Choose Payment Method --</option>
+                    <option value="">Choose Payment Method</option>
                     @if(isset($payment_methods) && $payment_methods->count() > 0)
                         @foreach($payment_methods as $pm)
                             <option value="{{ strtolower($pm->method) }}"

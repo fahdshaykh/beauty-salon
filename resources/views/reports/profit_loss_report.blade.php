@@ -50,7 +50,7 @@
                 Sales & Expenses Report
                 </h4>
                 <canvas id="profit-loss-chart" class="mt-3"></canvas>
-                <div id="profit-loss-chart-legend" class="profit-loss-chart-legend"></div>             
+                <div id="profit-loss-chart-legend" class="profit-loss-chart-legend sales-status-chart-legend pt-4"></div>             
             </div>
             </div>
         </div>

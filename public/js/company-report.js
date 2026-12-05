@@ -670,35 +670,52 @@
         //Profit & Loss Report
         if ($("#profit-loss-chart").length) {
             var base_path = "profit-loss-data";
+            var profitLossChartInstance = null;
+
+            function formatCurrencyAmount(symbol, val) {
+                var num = Number(val || 0);
+                var formatted = Math.abs(num).toLocaleString(undefined, {
+                    minimumFractionDigits: 0,
+                    maximumFractionDigits: 2
+                });
+                return (num < 0 ? '-' : '') + symbol + formatted;
+            }
 
             function renderProfitLossChart(response) {
-                var titles = ['All cost Expenses', 'Sales', 'Profit'];
-                var totals = [];
-                if (response !== null) {
-                    totals.push(response.expense);
-                    totals.push(response.sales);
-                    totals.push(response.revenue);
+                var titles = [
+                    'Cost of other Expenses',
+                    'Supplier Payments',
+                    'Total Sales',
+                    'Profit'
+                ];
+                var colors = ['#392c70', '#f59e0b', '#04b76b', '#ff5e6d'];
+                var breakdown = (response && response.breakdown) ? response.breakdown : {};
+                var rawValues = [
+                    Number(breakdown.general_expenses ?? 0),
+                    Number(breakdown.supplier_payments ?? 0),
+                    Number(response ? (response.sales ?? 0) : 0),
+                    Number(response ? (response.revenue ?? 0) : 0)
+                ];
+                var chartTotals = rawValues.map(function(v) {
+                    return v > 0 ? v : 0;
+                });
+
+                if (profitLossChartInstance) {
+                    profitLossChartInstance.destroy();
+                    profitLossChartInstance = null;
                 }
 
                 $('#profit-loss-chart').remove();
-
                 $('#chartBar').append('<canvas id="profit-loss-chart" class="mt-3"></canvas>');
+
                 var pieChartCanvas = $("#profit-loss-chart").get(0).getContext("2d");
-                var pieChart = new Chart(pieChartCanvas, {
+                profitLossChartInstance = new Chart(pieChartCanvas, {
                     type: 'pie',
                     data: {
                         datasets: [{
-                            data: totals,
-                            backgroundColor: [
-                                '#392c70',
-                                '#04b76b',
-                                '#ff5e6d',
-                            ],
-                            borderColor: [
-                                '#392c70',
-                                '#04b76b',
-                                '#ff5e6d',
-                            ],
+                            data: chartTotals,
+                            backgroundColor: colors,
+                            borderColor: colors
                         }],
                         labels: titles
                     },
@@ -715,12 +732,10 @@
                             var text = [];
                             var symbol = window.currencySymbol || '$';
                             text.push('<ul class="legend' + chart.id + '">');
-                            for (var i = 0; i < chart.data.datasets[0].data.length; i++) {
-                                text.push('<li><span class="legend-label" style="background-color:' + chart.data.datasets[0].backgroundColor[i] + '"></span>');
-                                if (chart.data.labels[i]) {
-                                    text.push(chart.data.labels[i]);
-                                }
-                                text.push('<label class="badge badge-light badge-pill legend-percentage ml-auto">' + symbol + chart.data.datasets[0].data[i] + '</label>');
+                            for (var i = 0; i < titles.length; i++) {
+                                text.push('<li><span class="legend-label" style="background-color:' + colors[i] + '"></span>');
+                                text.push('<span>' + titles[i] + '</span>');
+                                text.push('<label class="badge badge-light badge-pill legend-percentage ml-auto">' + formatCurrencyAmount(symbol, rawValues[i]) + '</label>');
                                 text.push('</li>');
                             }
                             text.push('</ul>');
@@ -731,12 +746,12 @@
 
                 var legendEl = document.getElementById('profit-loss-chart-legend');
                 if (legendEl) {
-                    legendEl.innerHTML = pieChart.generateLegend();
+                    legendEl.innerHTML = profitLossChartInstance.generateLegend();
                 }
             }
 
             function fetchProfitLossData(startDate, endDate) {
-                var requestData = { _token: "{{ csrf_token() }}" };
+                var requestData = {};
                 if (startDate && endDate) {
                     requestData.start_date = startDate;
                     requestData.end_date = endDate;

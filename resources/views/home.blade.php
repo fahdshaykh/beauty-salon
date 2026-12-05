@@ -64,7 +64,7 @@
                     Booking Overview
                   </h4>
                   <canvas id="home-orders-chart"></canvas>
-                  <div id="home-orders-chart-legend" class="home-orders-chart-legend"></div>                  
+                  <div id="home-orders-chart-legend" class="home-orders-chart-legend orders-chart-legend"></div>                  
                 </div>
               </div>
             </div>
@@ -81,7 +81,7 @@
                   <div class="flex-grow-1 d-flex flex-column justify-content-between">
                     <canvas id="home-sales-status-chart" class="mt-3"></canvas>
                     <div class="pt-4">
-                      <div id="home-sales-status-chart-legend" class="home-sales-status-chart-legend"></div>
+                      <div id="home-sales-status-chart-legend" class="home-sales-status-chart-legend sales-status-chart-legend"></div>
                     </div>
                   </div>
                 </div>
@@ -96,7 +96,7 @@
                   </h4>
                   <div class="flex-grow-1 d-flex flex-column justify-content-between">
                     <canvas id="home-daily-sales-chart" class="mt-3 mb-3 mb-md-0"></canvas>
-                    <div id="home-daily-sales-chart-legend" class="home-daily-sales-chart-legend pt-4 border-top"></div>
+                    <div id="home-daily-sales-chart-legend" class="home-daily-sales-chart-legend daily-sales-chart-legend pt-4 border-top"></div>
                   </div>
                 </div>
               </div>

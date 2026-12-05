@@ -922,7 +922,7 @@
                     <div class="form-group mb-3">
                         <label class="font-weight-bold text-dark mb-1">Select Payment Method <span class="text-danger">*</span></label>
                         <select class="form-control" name="payment_method" id="payment_method" required>
-                            <option value="">-- Choose Payment Method --</option>
+                            <option value="">Choose Payment Method</option>
                             @if(isset($payment_methods) && $payment_methods->count() > 0)
                                 @foreach($payment_methods as $pm)
                                     <option value="{{ strtolower($pm->method) }}" 
@@ -1062,7 +1062,7 @@
                             <div class="col-md-4 mb-2">
                                 <label class="small font-weight-bold text-dark">Payment Method <span class="text-danger">*</span></label>
                                 <select class="form-control form-control-sm" name="payment_method" id="hist_add_payment_method" required>
-                                    <option value="">-- Method --</option>
+                                    <option value="">Payment Method</option>
                                     @if(isset($payment_methods) && $payment_methods->count() > 0)
                                         @foreach($payment_methods as $pm)
                                             <option value="{{ strtolower($pm->method) }}" 

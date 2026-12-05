@@ -1355,11 +1355,11 @@
 
     <script src="{{ asset('js/dropify.js') }}"></script>
 
-    <script src="{{ asset('js/dashboard.js') }}"></script>
+    <script src="{{ asset('js/dashboard.js') }}?v=1.1"></script>
 
     <script src="{{ asset('js/home.js') }}"></script>
 
-    <script src="{{ asset('js/company-report.js') }}"></script>
+    <script src="{{ asset('js/company-report.js') }}?v=1.1"></script>
 
     <script src="{{ asset('js/data-table.js') }}"></script>
 
