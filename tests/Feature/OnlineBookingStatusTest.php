@@ -1273,4 +1273,64 @@ class OnlineBookingStatusTest extends TestCase
             ->assertDontSee('Paid Patron')
             ->assertDontSee('Unpaid Patron');
     }
+
+    public function test_service_booking_show_invoice_displays_payment_status_and_amounts()
+    {
+        [$company, $admin] = $this->createTenantWithService();
+
+        $customer = Customer::create([
+            'company_id'    => $company->id,
+            'first_name'    => 'Invoice',
+            'last_name'     => 'Viewer',
+            'primary_phone' => '5553330001',
+            'is_active'     => 1,
+            'is_deleted'    => 0,
+        ]);
+
+        $partialBooking = ServiceBooking::create([
+            'company_id'         => $company->id,
+            'customer_id'        => $customer->id,
+            'user_id'            => $admin->id,
+            'invoice'            => 9101,
+            'due_date'           => now()->format('Y-m-d'),
+            'due_time'           => '13:00:00',
+            'service_time'       => 30,
+            'total_price'        => 120,
+            'amount_paid'        => 40,
+            'amount_pending'     => 80,
+            'payment_status'     => 'partial',
+            'payment_instrument' => 'cash',
+            'service_status'     => ServiceBooking::STATUS_IN_PROGRESS,
+        ]);
+
+        $paidBooking = ServiceBooking::create([
+            'company_id'         => $company->id,
+            'customer_id'        => $customer->id,
+            'user_id'            => $admin->id,
+            'invoice'            => 9102,
+            'due_date'           => now()->format('Y-m-d'),
+            'due_time'           => '14:00:00',
+            'service_time'       => 30,
+            'total_price'        => 100,
+            'amount_paid'        => 100,
+            'amount_pending'     => 0,
+            'payment_status'     => 'paid',
+            'payment_instrument' => 'stripe',
+            'service_status'     => ServiceBooking::STATUS_COMPLETED,
+        ]);
+
+        $partialRes = $this->actingAs($admin)->get(route('service-bookings.show', $partialBooking->id));
+        $partialRes->assertStatus(200)
+            ->assertSee('Payment Status')
+            ->assertSee('Partial')
+            ->assertSee('40.00')
+            ->assertSee('80.00');
+
+        $paidRes = $this->actingAs($admin)->get(route('service-bookings.show', $paidBooking->id));
+        $paidRes->assertStatus(200)
+            ->assertSee('Payment Status')
+            ->assertSee('Paid')
+            ->assertSee('100.00')
+            ->assertSee('0.00');
+    }
 }

@@ -142,9 +142,19 @@
 
 
 
-            $total_price = $book->total_price;
+            $total_price = (float) ($book->total_price ?? 0);
 
-            $vat = $book->vat;
+            $vat = (float) ($book->vat ?? 0);
+
+            $total_with_vat = $total_price + $vat;
+
+            $amount_paid = (float) ($book->amount_paid ?? 0);
+
+            $amount_pending = (float) ($book->amount_pending ?? max(0, $total_with_vat - $amount_paid));
+
+            $payment_status = strtolower(trim((string) ($book->payment_status ?? ($amount_pending <= 0 ? 'paid' : ($amount_paid > 0 ? 'partial' : 'unpaid')))));
+
+            $discount_amount = (float) ($book->discount_amount ?? 0);
 
             $comments = $book->comment;
 
@@ -274,13 +284,16 @@
 
 
 
-                            <div class="text-center" style="margin-top: 0rem; float: center;">
-
-
+                            <div class="text-right" style="margin-top: 0rem;">
 
                                 <h3 class="text-right my-3">Invoice&nbsp;&nbsp;#{{$invoice}}-{{$postcode}}</h3>
-
-
+                                @if($payment_status === 'paid')
+                                    <span class="badge badge-success px-2 py-1">Paid</span>
+                                @elseif(in_array($payment_status, ['partial', 'partially_paid'], true))
+                                    <span class="badge badge-warning text-dark font-weight-bold px-2 py-1">Partial</span>
+                                @else
+                                    <span class="badge badge-danger px-2 py-1">Unpaid</span>
+                                @endif
 
                             </div>
 
@@ -357,6 +370,16 @@
 
 
                           <p class="mb-0 mt-5 text-right">Payment Method: {{ucfirst(trans($payment_method))}}</p>
+                          <p class="mb-0 text-right">
+                              Payment Status:
+                              @if($payment_status === 'paid')
+                                  <span class="badge badge-success">Paid</span>
+                              @elseif(in_array($payment_status, ['partial', 'partially_paid'], true))
+                                  <span class="badge badge-warning text-dark font-weight-bold">Partial</span>
+                              @else
+                                  <span class="badge badge-danger">Unpaid</span>
+                              @endif
+                          </p>
 
                           @if($payment_method=='cheque')
 
@@ -420,35 +443,19 @@
 
 
 
-                                @foreach($services_names[$booking_id] as $key=>$book)
-
+                                @forelse(($services_names[$booking_id] ?? []) as $key=>$book)
                                   <?php $book = explode(',',$book) ?>
-
                                   <tr>
-
-
-
                                     <td>{{$num}}</td>
-
-
-
                                     <td>{{$book[0]}}</td>
-
-
-
                                     <td>@if($book[1]>0){{ currency_symbol() }} {{$book[1]}} @endif</td>
-
-
-
                                   </tr>
-
-
-
                                   <?php $num++; ?>
-
-
-
-                                @endforeach
+                                @empty
+                                  <tr>
+                                    <td colspan="3" class="text-center text-muted">No services listed</td>
+                                  </tr>
+                                @endforelse
 
 
 
@@ -470,21 +477,38 @@
 
                         <div class="container-fluid mt-5 w-100">
 
-
-
-                          <h6 class="text-right">Sub Total : {{ currency_symbol() }}{{$total_price}}</h6>
+                          <h6 class="text-right">Sub Total : {{ currency_symbol() }}{{ number_format($total_price, 2) }}</h6>
 
                           @if($vat>0)
 
-                          <h6 class="text-right">Vat : {{ currency_symbol() }}{{$vat}}</h6>
+                          <h6 class="text-right">Vat : {{ currency_symbol() }}{{ number_format($vat, 2) }}</h6>
 
                           @endif
 
-                          <h6 class="text-right">Grand Total : {{ currency_symbol() }}{{$total_price+$vat}}</h6>
+                          @if($discount_amount > 0)
+
+                          <h6 class="text-right text-success">Discount : -{{ currency_symbol() }}{{ number_format($discount_amount, 2) }}</h6>
+
+                          @endif
+
+                          <h6 class="text-right">Grand Total : {{ currency_symbol() }}{{ number_format($total_with_vat, 2) }}</h6>
+
+                          <h6 class="text-right">Amount Paid : {{ currency_symbol() }}{{ number_format($amount_paid, 2) }}</h6>
+
+                          <h6 class="text-right">Balance Due : {{ currency_symbol() }}{{ number_format($amount_pending, 2) }}</h6>
+
+                          <h6 class="text-right">
+                              Payment Status :
+                              @if($payment_status === 'paid')
+                                  <span class="badge badge-success">Paid</span>
+                              @elseif(in_array($payment_status, ['partial', 'partially_paid'], true))
+                                  <span class="badge badge-warning text-dark font-weight-bold">Partial</span>
+                              @else
+                                  <span class="badge badge-danger">Unpaid</span>
+                              @endif
+                          </h6>
 
                           <hr id="non-printable">
-
-
 
                         </div>
 
@@ -508,7 +532,7 @@
 
                         <div class="col-lg-6">
 
-                            <p class=""><b>Notes:</b>{{$comments}}</p>
+                            <p class=""><b>Notes:</b> {{$comments}}</p>
 
                             <!-- <p><b>Email:</b> {{auth()->user()->email}}</p> -->
 

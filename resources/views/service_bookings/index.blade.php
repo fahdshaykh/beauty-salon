@@ -443,8 +443,8 @@
 
                                 <!-- Buttons -->
                                 <div class="col-md-3 d-flex gap-2">
-                                    <button type="submit" class="btn btn-primary w-50">Apply</button>
-                                    <a href="{{ route('service-bookings.index') }}" class="btn btn-outline-warning btn-icon-text w-100 ml-1">
+                                    <button type="submit" class="btn btn-primary w-100">Apply</button>
+                                    <a href="{{ route('service-bookings.index') }}" class="btn btn-outline-warning btn-icon-text w-50 ml-1">
                                         <i class="fas fa-redo btn-icon-prepend"></i>
                                         Reset
                                     </a>
