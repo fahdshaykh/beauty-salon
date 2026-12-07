@@ -157,6 +157,23 @@ class BookingQueryService
             $query->where('customer_id', $request->input('customer_id'));
         }
 
+        // Apply payment_status filter ('paid' | 'unpaid' | 'partial')
+        $paymentStatus = $request->input('payment_status');
+        if ($paymentStatus !== null && $paymentStatus !== '' && !in_array((string) $paymentStatus, ['no', 'all'], true)) {
+            $statusKey = strtolower(trim((string) $paymentStatus));
+            if ($statusKey === 'paid') {
+                $query->where('payment_status', 'paid');
+            } elseif ($statusKey === 'unpaid') {
+                $query->where(function ($q) {
+                    $q->where('payment_status', 'unpaid')
+                      ->orWhereNull('payment_status')
+                      ->orWhere('payment_status', '');
+                });
+            } elseif (in_array($statusKey, ['partial', 'partially_paid'], true)) {
+                $query->whereIn('payment_status', ['partial', 'partially_paid']);
+            }
+        }
+
         $direction = strtolower($sortDir) === 'asc' ? 'asc' : 'desc';
 
         switch ($sortBy) {

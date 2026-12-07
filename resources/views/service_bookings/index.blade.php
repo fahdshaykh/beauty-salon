@@ -418,6 +418,17 @@
                             
 
                             <div class="row g-3 mt-2 align-items-end">
+                                <!-- Payment Status Filter -->
+                                <div class="col-md-3">
+                                    <label for="payment_status" class="form-label">Payment Status</label>
+                                    <select name="payment_status" id="payment_status" class="js-example-basic-single w-100">
+                                        <option value="">All Payment Statuses</option>
+                                        <option value="paid" {{ request('payment_status') === 'paid' ? 'selected' : '' }}>Paid</option>
+                                        <option value="unpaid" {{ request('payment_status') === 'unpaid' ? 'selected' : '' }}>Unpaid</option>
+                                        <option value="partial" {{ request('payment_status') === 'partial' ? 'selected' : '' }}>Partial</option>
+                                    </select>
+                                </div>
+
                                 <!-- Customer Name or Phone Filter -->
                                 <div class="col-md-3">
                                     <label for="customer_search" class="form-label">Customer Name or Phone</label>
@@ -431,7 +442,7 @@
                                 </div>
 
                                 <!-- Buttons -->
-                                <div class="col-md-6 d-flex gap-2">
+                                <div class="col-md-3 d-flex gap-2">
                                     <button type="submit" class="btn btn-primary w-50">Apply</button>
                                     <a href="{{ route('service-bookings.index') }}" class="btn btn-outline-warning btn-icon-text w-100 ml-1">
                                         <i class="fas fa-redo btn-icon-prepend"></i>
@@ -468,7 +479,7 @@
 
                     <div class="col-md-8 d-flex justify-content-md-end">
                         <form method="GET" action="{{ route('service-bookings.index') }}" class="form-inline flex-wrap" id="bookingSortForm">
-                            @foreach(['service_id', 'user_id', 'start_date', 'end_date', 'status', 'booking_source', 'is_home_service', 'delayed_only', 'customer_search', 'customer_name', 'primary_phone', 'invoice', 'customer_id', 'rows'] as $preserveParam)
+                            @foreach(['service_id', 'user_id', 'start_date', 'end_date', 'status', 'booking_source', 'is_home_service', 'delayed_only', 'payment_status', 'customer_search', 'customer_name', 'primary_phone', 'invoice', 'customer_id', 'rows'] as $preserveParam)
                                 @if(request()->filled($preserveParam))
                                     <input type="hidden" name="{{ $preserveParam }}" value="{{ request($preserveParam) }}">
                                 @endif

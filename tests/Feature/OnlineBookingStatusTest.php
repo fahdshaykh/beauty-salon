@@ -1184,4 +1184,93 @@ class OnlineBookingStatusTest extends TestCase
         $this->assertSame('total_price', $admin->fresh()->getSetting('service_bookings_sort_by'));
         $this->assertSame('desc', $admin->fresh()->getSetting('service_bookings_sort_dir'));
     }
+
+    public function test_service_bookings_index_filters_by_payment_status()
+    {
+        [$company, $admin] = $this->createTenantWithService();
+
+        $paidCustomer = Customer::create([
+            'company_id'    => $company->id,
+            'first_name'    => 'Paid',
+            'last_name'     => 'Patron',
+            'primary_phone' => '5552220001',
+            'is_active'     => 1,
+            'is_deleted'    => 0,
+        ]);
+
+        $unpaidCustomer = Customer::create([
+            'company_id'    => $company->id,
+            'first_name'    => 'Unpaid',
+            'last_name'     => 'Patron',
+            'primary_phone' => '5552220002',
+            'is_active'     => 1,
+            'is_deleted'    => 0,
+        ]);
+
+        $partialCustomer = Customer::create([
+            'company_id'    => $company->id,
+            'first_name'    => 'Partial',
+            'last_name'     => 'Patron',
+            'primary_phone' => '5552220003',
+            'is_active'     => 1,
+            'is_deleted'    => 0,
+        ]);
+
+        ServiceBooking::create([
+            'company_id'     => $company->id,
+            'customer_id'    => $paidCustomer->id,
+            'user_id'        => $admin->id,
+            'invoice'        => 9001,
+            'due_date'       => now()->format('Y-m-d'),
+            'due_time'       => '10:00:00',
+            'service_time'   => 30,
+            'total_price'    => 100,
+            'payment_status' => 'paid',
+            'service_status' => ServiceBooking::STATUS_COMPLETED,
+        ]);
+
+        ServiceBooking::create([
+            'company_id'     => $company->id,
+            'customer_id'    => $unpaidCustomer->id,
+            'user_id'        => $admin->id,
+            'invoice'        => 9002,
+            'due_date'       => now()->format('Y-m-d'),
+            'due_time'       => '11:00:00',
+            'service_time'   => 30,
+            'total_price'    => 100,
+            'payment_status' => 'unpaid',
+            'service_status' => ServiceBooking::STATUS_BOOKED,
+        ]);
+
+        ServiceBooking::create([
+            'company_id'     => $company->id,
+            'customer_id'    => $partialCustomer->id,
+            'user_id'        => $admin->id,
+            'invoice'        => 9003,
+            'due_date'       => now()->format('Y-m-d'),
+            'due_time'       => '12:00:00',
+            'service_time'   => 30,
+            'total_price'    => 100,
+            'payment_status' => 'partial',
+            'service_status' => ServiceBooking::STATUS_IN_PROGRESS,
+        ]);
+
+        $paidRes = $this->actingAs($admin)->get(route('service-bookings.index', ['payment_status' => 'paid']));
+        $paidRes->assertStatus(200)
+            ->assertSee('Paid Patron')
+            ->assertDontSee('Unpaid Patron')
+            ->assertDontSee('Partial Patron');
+
+        $unpaidRes = $this->actingAs($admin)->get(route('service-bookings.index', ['payment_status' => 'unpaid']));
+        $unpaidRes->assertStatus(200)
+            ->assertSee('Unpaid Patron')
+            ->assertDontSee('Paid Patron')
+            ->assertDontSee('Partial Patron');
+
+        $partialRes = $this->actingAs($admin)->get(route('service-bookings.index', ['payment_status' => 'partial']));
+        $partialRes->assertStatus(200)
+            ->assertSee('Partial Patron')
+            ->assertDontSee('Paid Patron')
+            ->assertDontSee('Unpaid Patron');
+    }
 }
