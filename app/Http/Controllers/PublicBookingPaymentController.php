@@ -8,17 +8,23 @@ use App\Models\PaymentSetting;
 use App\Models\BookingPayment;
 use App\ServiceBooking;
 use App\Company;
+use App\Models\ServiceBookingActivity;
 use App\Services\BookingAutomationService;
+use App\Services\Bookings\ServiceBookingActivityService;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 
 class PublicBookingPaymentController extends Controller
 {
     protected $automationService;
+    protected $activityService;
 
-    public function __construct(BookingAutomationService $automationService)
-    {
+    public function __construct(
+        BookingAutomationService $automationService,
+        ServiceBookingActivityService $activityService
+    ) {
         $this->automationService = $automationService;
+        $this->activityService   = $activityService;
     }
 
     /**
@@ -232,6 +238,23 @@ class PublicBookingPaymentController extends Controller
 
                     // Trigger confirmed automation
                     $this->automationService->trigger('booking_confirmed', $booking);
+
+        $inv = $booking->invoice ?: $booking->id;
+        $customerName = trim((optional($booking->customer)->first_name ?? '') . ' ' . (optional($booking->customer)->last_name ?? '')) ?: 'Online Customer';
+        $this->activityService->record(
+            (int) $booking->company_id,
+            ServiceBookingActivity::ACTION_PAYMENT_ADDED,
+            "{$customerName} selected Pay Later for booking #{$inv}",
+            'Payment Mode: Pay After Service Done • Payment Status: ' . ucfirst($booking->payment_status),
+            (int) $booking->id,
+            (string) $inv,
+            $booking->user_id,
+            $customerName,
+            [
+                'participant_user_ids' => array_values(array_unique(array_filter([$booking->user_id]))),
+                'payment_method'       => 'pay_later',
+            ]
+        );
                 } elseif (empty($booking->payment_instrument)) {
                     $this->markAdvancePaymentRecorded(
                         $booking,
@@ -529,6 +552,23 @@ class PublicBookingPaymentController extends Controller
 
         $this->automationService->trigger('booking_confirmed', $booking);
 
+        $inv = $booking->invoice ?: $booking->id;
+        $customerName = trim((optional($booking->customer)->first_name ?? '') . ' ' . (optional($booking->customer)->last_name ?? '')) ?: 'Online Customer';
+        $this->activityService->record(
+            (int) $booking->company_id,
+            ServiceBookingActivity::ACTION_PAYMENT_ADDED,
+            "{$customerName} selected Pay Later for booking #{$inv}",
+            'Payment Mode: Pay After Service Done • Payment Status: ' . ucfirst($booking->payment_status),
+            (int) $booking->id,
+            (string) $inv,
+            $booking->user_id,
+            $customerName,
+            [
+                'participant_user_ids' => array_values(array_unique(array_filter([$booking->user_id]))),
+                'payment_method'       => 'pay_later',
+            ]
+        );
+
         return $booking;
     }
 
@@ -590,6 +630,23 @@ class PublicBookingPaymentController extends Controller
         ]);
 
         $this->automationService->trigger('booking_confirmed', $booking);
+
+        $inv = $booking->invoice ?: $booking->id;
+        $customerName = trim((optional($booking->customer)->first_name ?? '') . ' ' . (optional($booking->customer)->last_name ?? '')) ?: 'Online Customer';
+        $this->activityService->record(
+            (int) $booking->company_id,
+            ServiceBookingActivity::ACTION_PAYMENT_ADDED,
+            "{$customerName} selected Pay Later for booking #{$inv}",
+            'Payment Mode: Pay After Service Done • Payment Status: ' . ucfirst($booking->payment_status),
+            (int) $booking->id,
+            (string) $inv,
+            $booking->user_id,
+            $customerName,
+            [
+                'participant_user_ids' => array_values(array_unique(array_filter([$booking->user_id]))),
+                'payment_method'       => 'pay_later',
+            ]
+        );
 
         if ($request->expectsJson() || $request->ajax()) {
             return response()->json([
@@ -654,5 +711,20 @@ class PublicBookingPaymentController extends Controller
             'payment_instrument_number' => $instrumentNumber,
             'payment_details'           => json_encode($paymentDetails),
         ]);
+
+        if ($paidAmount > 0) {
+            $customerName = trim((optional($booking->customer)->first_name ?? '') . ' ' . (optional($booking->customer)->last_name ?? '')) ?: 'Online Customer';
+            $this->activityService->logPaymentAdded(
+                (int) $booking->company_id,
+                (int) $booking->id,
+                $booking->invoice ? (string) $booking->invoice : (string) $booking->id,
+                $paidAmount,
+                $instrument,
+                $booking->payment_status,
+                $booking->user_id,
+                $booking->user_id,
+                $customerName
+            );
+        }
     }
 }

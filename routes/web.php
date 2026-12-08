@@ -39,6 +39,7 @@ use App\Http\Controllers\{
     BookingPaymentSettingController,
     AwardController,
     BookingController,
+    BookingActivityController,
     CalendarController,
     EmailTemplateController,
     StripeController,
@@ -552,6 +553,8 @@ Route::middleware(['auth', 'company'])->group(function () {
     Route::get('/booking-payment-settings', [BookingPaymentSettingController::class, 'index'])->name('booking_payment_settings.index');
     Route::post('/booking-payment-settings', [BookingPaymentSettingController::class, 'update'])->name('booking_payment_settings.update');
     Route::post('/booking-payment-settings/toggle-status', [BookingPaymentSettingController::class, 'toggleStatus'])->name('booking_payment_settings.toggle_status');
+
+    Route::get('service-bookings-activity', [BookingActivityController::class, 'index'])->name('service-bookings.activity');
 
     Route::resource('tickets', TicketController::class);
 

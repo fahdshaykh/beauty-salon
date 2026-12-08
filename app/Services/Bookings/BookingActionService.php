@@ -14,7 +14,8 @@ class BookingActionService
 {
     public function __construct(
         protected BookingNotificationService $notificationService,
-        protected BookingAvailabilityService $availabilityService
+        protected BookingAvailabilityService $availabilityService,
+        protected ServiceBookingActivityService $activityService
     ) {}
 
     /**
@@ -218,6 +219,8 @@ class BookingActionService
             return $booking;
         });
 
+        $this->activityService->logCreated($booking, $authUser);
+
         // Notifications
         $this->notificationService->sendConfirmationEmail($booking->id, $companyId);
         $this->notificationService->syncGoogleCalendarEvent($booking->id, $companyId);
@@ -261,7 +264,7 @@ class BookingActionService
      */
     public function cancelBooking(int $bookingId, int $companyId, ?string $reason = null): bool
     {
-        $cancelled = DB::transaction(function () use ($bookingId, $companyId, $reason) {
+        $booking = DB::transaction(function () use ($bookingId, $companyId, $reason) {
             $booking = ServiceBooking::where('company_id', $companyId)
                 ->where('id', $bookingId)
                 ->firstOrFail();
@@ -277,13 +280,15 @@ class BookingActionService
                 'reason'     => $reason,
             ]);
 
-            return true;
+            return $booking;
         });
+
+        $this->activityService->logCancelled($booking, $reason);
 
         // Delete from Google Calendar & notify attendees
         $this->notificationService->deleteGoogleCalendarEvent($bookingId, $companyId);
 
-        return $cancelled;
+        return true;
     }
 }
 

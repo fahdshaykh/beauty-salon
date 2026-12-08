@@ -14,6 +14,7 @@ use App\BookingDetail;
 use App\CompanySetting;
 use App\Notifications\PublicBookingCreatedNotification;
 use App\Services\Bookings\BookingAvailabilityService;
+use App\Services\Bookings\ServiceBookingActivityService;
 use Carbon\Carbon;
 use Carbon\CarbonPeriod;
 use Illuminate\Support\Facades\DB;
@@ -23,13 +24,16 @@ class PublicBookingService
 {
     protected $availabilityService;
     protected $automationService;
+    protected $activityService;
 
     public function __construct(
         BookingAvailabilityService $availabilityService,
-        BookingAutomationService $automationService
+        BookingAutomationService $automationService,
+        ServiceBookingActivityService $activityService
     ) {
         $this->availabilityService = $availabilityService;
         $this->automationService   = $automationService;
+        $this->activityService     = $activityService;
     }
 
     /**
@@ -558,6 +562,7 @@ class PublicBookingService
         }
 
         User::notifyCompany($companyId, new PublicBookingCreatedNotification($booking->loadMissing('customer')));
+        $this->activityService->logOnlineBooked($booking);
 
         return [
             'success'          => true,

@@ -1205,6 +1205,19 @@
 
                     @role('admin')
                         @php
+                            $isBookingActivity = request()->is('service-bookings-activity*') || request()->routeIs('service-bookings.activity*');
+                        @endphp
+                        <li class="nav-item {{ $isBookingActivity ? 'active' : '' }}">
+                            <a class="nav-link {{ $isBookingActivity ? 'active' : '' }}" href="{{ route('service-bookings.activity') }}">
+                                <i class="fas fa-history menu-icon"></i>
+                                <span class="menu-title">Activity</span>
+                                <i class="menu-arrow"></i>
+                            </a>
+                        </li>
+                    @endrole
+
+                    @role('admin')
+                        @php
                             $isTickets = request()->is('tickets*') || request()->routeIs('tickets.*');
                         @endphp
                         <li class="nav-item {{ $isTickets ? 'active' : '' }}">

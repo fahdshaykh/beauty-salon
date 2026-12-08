@@ -18,11 +18,13 @@ use App\InventoryBook;
 use App\InventoryRemain;
 use App\User;
 use App\Models\PaymentMethod;
+use App\Models\ServiceBookingActivity;
 use App\Helpers\LimitHelper;
 use App\Services\Bookings\BookingQueryService;
 use App\Services\Bookings\BookingActionService;
 use App\Services\Bookings\BookingAvailabilityService;
 use App\Services\Bookings\BookingNotificationService;
+use App\Services\Bookings\ServiceBookingActivityService;
 
 class ServiceBookingController extends Controller
 {
@@ -30,7 +32,8 @@ class ServiceBookingController extends Controller
         protected BookingQueryService $queryService,
         protected BookingActionService $actionService,
         protected BookingAvailabilityService $availabilityService,
-        protected BookingNotificationService $notificationService
+        protected BookingNotificationService $notificationService,
+        protected ServiceBookingActivityService $activityService
     ) {}
 
     public function index(Request $request)
@@ -289,6 +292,11 @@ class ServiceBookingController extends Controller
         $companyId = auth()->user()->company_id;
         $data = $request->all();
 
+        $oldUserId = $booking->user_id;
+        $oldDueDate = $booking->due_date;
+        $oldDueTime = $booking->getRawOriginal('due_time') ?: $booking->due_time;
+        $oldTotalPrice = (float) $booking->total_price;
+
         DB::transaction(function () use ($booking, $data, $companyId, $request) {
             $taxInfo = DB::table('company_settings')->select('tax_status', 'vat', 'amount')->where('company_id', $companyId)->first();
             $vat = 0;
@@ -379,6 +387,34 @@ class ServiceBookingController extends Controller
         });
 
         $this->notificationService->syncGoogleCalendarEvent($booking->id, $companyId);
+
+        $booking->refresh();
+        $changes = [];
+        if ((int) $oldUserId !== (int) $booking->user_id) {
+            $changes[] = 'Staff updated';
+        }
+        if ($oldDueDate !== $booking->due_date || $oldDueTime !== ($booking->getRawOriginal('due_time') ?: $booking->due_time)) {
+            $changes[] = "Schedule: {$booking->due_date} " . Carbon::parse($booking->due_time)->format('h:i A');
+        }
+        if ((float) $oldTotalPrice !== (float) $booking->total_price) {
+            $changes[] = 'Price: ' . number_format((float) $booking->total_price, 2);
+        }
+        $actor = auth()->user();
+        $inv = $booking->invoice ?: $booking->id;
+        $this->activityService->record(
+            (int) $companyId,
+            ServiceBookingActivity::ACTION_UPDATED,
+            ($actor?->name ?? 'User') . " updated booking #{$inv}",
+            !empty($changes) ? implode(' • ', $changes) : 'Booking details updated.',
+            (int) $booking->id,
+            (string) $inv,
+            $actor?->id,
+            $actor?->name,
+            [
+                'participant_user_ids' => array_values(array_unique(array_filter([$actor?->id, $booking->user_id]))),
+                'changes'              => $changes,
+            ]
+        );
 
         return redirect()->route('service-bookings.index')->with('success', 'Booking updated successfully.');
     }
@@ -701,12 +737,23 @@ class ServiceBookingController extends Controller
             ->first();
 
         if ($booking) {
+            $oldStatus = $booking->service_status;
             $booking->update([
                 'service_status'          => '4',
                 'in_progress_at'          => null,
                 'completed_at'            => null,
                 'actual_duration_minutes' => null,
             ]);
+            $this->activityService->logStatusChanged(
+                (int) auth()->user()->company_id,
+                (int) $booking->id,
+                $booking->invoice ? (string) $booking->invoice : null,
+                $oldStatus,
+                4,
+                (bool) ($booking->is_online_booking ?? false),
+                $booking->user_id,
+                'Updated from Calendar'
+            );
             $this->notificationService->deleteGoogleCalendarEvent($booking->id, auth()->user()->company_id);
         }
 
@@ -903,6 +950,29 @@ class ServiceBookingController extends Controller
             ->where('company_id', auth()->user()->company_id)
             ->update($update);
 
+        $this->activityService->logStatusChanged(
+            (int) auth()->user()->company_id,
+            (int) $booking->id,
+            $booking->invoice ? (string) $booking->invoice : null,
+            $booking->service_status,
+            $status,
+            (bool) ($booking->is_online_booking ?? false),
+            $booking->user_id,
+            !empty($payment_method) ? ('Method: ' . ucfirst($payment_method)) : null
+        );
+
+        if (!empty($payment_method) && isset($payAmount) && $payAmount > 0) {
+            $this->activityService->logPaymentAdded(
+                (int) auth()->user()->company_id,
+                (int) $booking->id,
+                $booking->invoice ? (string) $booking->invoice : null,
+                (float) $payAmount,
+                $payment_method,
+                $update['payment_status'] ?? ($booking->payment_status ?? 'paid'),
+                $booking->user_id
+            );
+        }
+
         if ((int)$status === 3) {
             $this->notificationService->sendCompletionEmail($invoice, auth()->user()->company_id);
         }
@@ -991,6 +1061,16 @@ class ServiceBookingController extends Controller
             ->where('id', $booking->id)
             ->where('company_id', auth()->user()->company_id)
             ->update($updateBooking);
+
+        $this->activityService->logPaymentAdded(
+            (int) auth()->user()->company_id,
+            (int) $booking->id,
+            $booking->invoice ? (string) $booking->invoice : null,
+            $payAmount,
+            $normalizedMethod,
+            $paymentStatus,
+            $booking->user_id
+        );
 
         return response()->json([
             'success'        => 'Payment recorded successfully',
@@ -1081,8 +1161,27 @@ class ServiceBookingController extends Controller
 
         $this->authorize('delete', $booking);
 
+        $inv = $booking->invoice ?: (string) $booking->id;
+        $assignedUserId = $booking->user_id;
+        $companyId = (int) $booking->company_id;
+
         $booking->delete();
         BookingDetail::where('booking_id', $id)->delete();
+
+        $actor = auth()->user();
+        $this->activityService->record(
+            $companyId,
+            ServiceBookingActivity::ACTION_DELETED,
+            ($actor?->name ?? 'User') . " deleted booking #{$inv}",
+            'Booking removed from schedule.',
+            (int) $id,
+            (string) $inv,
+            $actor?->id,
+            $actor?->name,
+            [
+                'participant_user_ids' => array_values(array_unique(array_filter([$actor?->id, $assignedUserId]))),
+            ]
+        );
 
         return back()->with('destroy', 'Booking deleted successfully');
     }
@@ -1192,6 +1291,16 @@ class ServiceBookingController extends Controller
             ->update($updateData);
 
         if ($affected !== false) {
+            $this->activityService->logStatusChanged(
+                (int) auth()->user()->company_id,
+                (int) $booking->id,
+                $booking->invoice ? (string) $booking->invoice : null,
+                $booking->service_status,
+                $status,
+                (bool) ($booking->is_online_booking ?? false),
+                $booking->user_id
+            );
+
             if ((string)$status === '4') {
                 $this->notificationService->deleteGoogleCalendarEvent($id, auth()->user()->company_id);
             } else {
@@ -1263,8 +1372,13 @@ class ServiceBookingController extends Controller
             return response()->json(['error' => 'Selected employee is not valid for this company.'], 422);
         }
 
+        $previousUserId = $booking->user_id;
+        $previousUserName = optional($booking->user)->name;
+
         $booking->user_id = $assignedUser->id;
         $booking->save();
+
+        $this->activityService->logUserAssigned($booking, $previousUserName, $assignedUser, $previousUserId);
 
         if ((int) $booking->service_status !== ServiceBooking::STATUS_CANCELLED) {
             $this->notificationService->syncGoogleCalendarEvent($booking->id, $companyId);
@@ -1438,6 +1552,22 @@ class ServiceBookingController extends Controller
                 $remain->save();
             }
         }
+
+        $actor = auth()->user();
+        $inv = $booking->invoice ?: $booking->id;
+        $this->activityService->record(
+            (int) $companyId,
+            ServiceBookingActivity::ACTION_INVENTORY_UPDATED,
+            ($actor?->name ?? 'User') . " updated inventory for booking #{$inv}",
+            'Used inventory quantities adjusted (' . count($newInventories) . ' item(s)).',
+            (int) $booking->id,
+            (string) $inv,
+            $actor?->id,
+            $actor?->name,
+            [
+                'participant_user_ids' => array_values(array_unique(array_filter([$actor?->id, $booking->user_id]))),
+            ]
+        );
 
         return redirect()
             ->route('service-bookings.index')
