@@ -661,8 +661,10 @@
                                                 {{-- 1. ADMIN / EDITABLE → show styled status dropdown  --}}
                                                 @if($isAdmin || !$isFinal)
                                                     <select class="form-control form-control-sm booking-status-select {{ $statusColorClass }} {{ $overdueClass }}"
-                                                            id="change"
+                                                            id="booking-status-{{ $book['id'] }}"
+                                                            autocomplete="off"
                                                             data-booking_id="{{ $book['id'] }}"
+                                                            data-current_status="{{ $currentStatus }}"
                                                             data-is_online="{{ $isOnlineBooking ? '1' : '0' }}"
                                                             data-total="{{ $book['total_with_vat'] ?? $book['total_price'] }}"
                                                             data-paid="{{ $book['amount_paid'] ?? 0 }}"
@@ -1162,11 +1164,25 @@ $(document).ready(function () {
         }
     }
 
-    // 1. Capture original value on focus
-    $(document).on('focus', 'select#change', function () {
+    function syncStatusDropdownsFromServer() {
+        $('.booking-status-select').each(function () {
+            const $sel = $(this);
+            const serverStatus = $sel.attr('data-current_status');
+            if (serverStatus !== undefined && serverStatus !== '') {
+                $sel.val(String(serverStatus));
+                applyStatusSelectColor($sel, serverStatus);
+            }
+        });
+    }
+
+    syncStatusDropdownsFromServer();
+    $(window).on('pageshow', syncStatusDropdownsFromServer);
+
+    // 1. Capture original value on focus / mousedown
+    $(document).on('focus mousedown', 'select.booking-status-select', function () {
         const $select = $(this);
         const bookingId = $select.data('booking_id');
-        originalStatus[bookingId] = $select.val();
+        originalStatus[bookingId] = $select.attr('data-current_status') || $select.val();
     });
 
     // 1b. Admin-only Assign To Select2 AJAX update
@@ -1283,7 +1299,7 @@ $(document).ready(function () {
                     position: 'topRight'
                 });
 
-                $select.val(status);
+                $select.attr('data-current_status', String(status)).val(String(status));
                 applyStatusSelectColor($select, status);
                 delete originalStatus[bookingId];
 
@@ -1360,11 +1376,8 @@ $(document).ready(function () {
             data: $(this).serialize(),
             success: function (res) {
                 if (res.success) {
-                    // iziToast.success({
-                    //     title: 'Success',
-                    //     message: res.message,
-                    //     position: 'topRight'
-                    // });
+                    delete originalStatus[bookingId];
+                    $('#cancel-booking-id').val('');
                     $('#cancel-modal').modal('hide');
                     sendStatusAjax(bookingId, 4, $select);
                 } else {
@@ -1482,6 +1495,10 @@ $(document).ready(function () {
             success: function (res) {
                 $btn.prop('disabled', false).html('<i class="fas fa-check mr-1"></i> Settle & Complete Booking');
                 if (res.success) {
+                    delete originalStatus[bookingId];
+                    $('#invoice').val('');
+                    $select.attr('data-current_status', '3').val('3');
+                    applyStatusSelectColor($select, 3);
                     $('#payment-modal').modal('hide');
                     iziToast.success({
                         title: 'Success',
