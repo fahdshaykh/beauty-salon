@@ -37,6 +37,9 @@ use App\Http\Controllers\{
     BookingPageCustomizerController,
     BookingAutomationController,
     BookingPaymentSettingController,
+    PublicReviewController,
+    ReviewFormBuilderController,
+    ServiceReviewController,
     AwardController,
     BookingController,
     BookingActivityController,
@@ -124,6 +127,10 @@ Route::post('/book/{slug}/payment/{invoice}/paypal/create-order', [PublicBooking
 Route::post('/book/{slug}/payment/{invoice}/paypal/capture-order', [PublicBookingPaymentController::class, 'paypalCaptureOrder'])->name('public_booking.payment.paypal_capture');
 Route::get('/book/{slug}/payment/{invoice}/paypal-success', [PublicBookingPaymentController::class, 'paypalSuccess'])->name('public_booking.payment.paypal_success');
 Route::post('/book/{slug}/payment/{invoice}/pay-later', [PublicBookingPaymentController::class, 'payLater'])->name('public_booking.payment.pay_later');
+
+// Public Multi-Tenant Customer Review Routes
+Route::get('/review/{slug}/{token}', [PublicReviewController::class, 'show'])->name('public_review.show');
+Route::post('/review/{slug}/{token}', [PublicReviewController::class, 'submit'])->name('public_review.submit');
 
 Route::get('sms-invoice-mail/{id}/{company}', [MailController::class, 'sms_invoice_mail'])->name('sms.invoice.mail');
 Route::get('optout/{companyid}/{customerid}/{opt}', [MarketingController::class, 'emailoptout'])
@@ -366,6 +373,7 @@ Route::middleware(['auth', 'company'])->group(function () {
     Route::get('message-status', [SettingController::class, 'message_status'])->name('settings.message_status');
     Route::get('email-status', [SettingController::class, 'email_status'])->name('settings.email_status');
     Route::get('complete-email-status', [SettingController::class, 'complete_email_status'])->name('settings.complete_email_status');
+    Route::get('review-email-status', [SettingController::class, 'review_email_status'])->name('settings.review_email_status');
     Route::get('advance-payment-status', [SettingController::class, 'advance_payment_setting_status'])->name('settings.advance_payment_status');
     Route::get('booking-inventory-status', [SettingController::class, 'booking_inventory_setting_status'])->name('settings.booking_inventory_status');
     Route::get('tax-status', [SettingController::class, 'tax_status'])->name('settings.tax_status');
@@ -553,6 +561,17 @@ Route::middleware(['auth', 'company'])->group(function () {
     Route::get('/booking-payment-settings', [BookingPaymentSettingController::class, 'index'])->name('booking_payment_settings.index');
     Route::post('/booking-payment-settings', [BookingPaymentSettingController::class, 'update'])->name('booking_payment_settings.update');
     Route::post('/booking-payment-settings/toggle-status', [BookingPaymentSettingController::class, 'toggleStatus'])->name('booking_payment_settings.toggle_status');
+
+    // ── Review Form Builder & Customer Reviews ──
+    Route::get('/review-form/builder', [ReviewFormBuilderController::class, 'index'])->name('review_builder.index');
+    Route::post('/review-form/builder/save', [ReviewFormBuilderController::class, 'save'])->name('review_builder.save');
+    Route::post('/review-form/builder/reset', [ReviewFormBuilderController::class, 'resetDefaults'])->name('review_builder.reset');
+    Route::get('/review-form/builder/preview', [ReviewFormBuilderController::class, 'preview'])->name('review_builder.preview');
+
+    Route::get('/service-reviews', [ServiceReviewController::class, 'index'])->name('service_reviews.index');
+    Route::post('/service-reviews/{id}/toggle-visibility', [ServiceReviewController::class, 'toggleVisibility'])->name('service_reviews.toggle_visibility');
+    Route::delete('/service-reviews/{id}', [ServiceReviewController::class, 'destroy'])->name('service_reviews.destroy');
+    Route::post('/service-reviews/resend-email/{bookingId}', [ServiceReviewController::class, 'resendEmail'])->name('service_reviews.resend_email');
 
     Route::get('service-bookings-activity', [BookingActivityController::class, 'index'])->name('service-bookings.activity');
 

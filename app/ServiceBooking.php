@@ -126,6 +126,11 @@ class ServiceBooking extends Model
         return $this->hasMany(\App\Models\BookingPayment::class, 'booking_id', 'id')->orderBy('payment_date', 'asc')->orderBy('id', 'asc');
     }
 
+    public function review()
+    {
+        return $this->hasOne(\App\Models\ServiceReview::class, 'booking_id', 'id');
+    }
+
     /**
      * Generate the next unique numeric invoice number for a company,
      * ignoring any non-numeric invoice strings (e.g. "INV-XYZ-9988").

@@ -933,7 +933,9 @@
                             $isBookingCustomizer = request()->routeIs('booking_page.*');
                             $isBookingAutomations = request()->routeIs('booking_automations.*');
                             $isBookingPaymentSettings = request()->routeIs('booking_payment_settings.*');
-                            $isPublicBookingSettings = $isBookingCustomizer || $isBookingAutomations || $isBookingPaymentSettings;
+                            $isReviewBuilder = request()->routeIs('review_builder.*');
+                            $isServiceReviews = request()->routeIs('service_reviews.*');
+                            $isPublicBookingSettings = $isBookingCustomizer || $isBookingAutomations || $isBookingPaymentSettings || $isReviewBuilder || $isServiceReviews;
                         @endphp
                         <li class="nav-item {{ $isPublicBookingSettings ? 'active' : '' }}">
 
@@ -965,6 +967,13 @@
                                     <li class="nav-item"><a class="nav-link {{ $isBookingPaymentSettings ? 'active' : '' }}"
                                             href="{{ route('booking_payment_settings.index') }}">Payment Gateways</a></li>
                                     @endcan
+
+                                    @if(auth()->user()->hasRole('admin'))
+                                    <li class="nav-item"><a class="nav-link {{ $isReviewBuilder ? 'active' : '' }}"
+                                            href="{{ route('review_builder.index') }}">Review Form Builder</a></li>
+                                    <li class="nav-item"><a class="nav-link {{ $isServiceReviews ? 'active' : '' }}"
+                                            href="{{ route('service_reviews.index') }}">Customer Reviews</a></li>
+                                    @endif
 
                                 </ul>
 

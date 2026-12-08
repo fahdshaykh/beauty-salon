@@ -816,6 +816,42 @@
 
                             </div>
 
+                            <div class="card mt-3">
+
+                                <div class="card-body">
+
+                                    <div class="row">
+
+                                        <div class="col-lg-6"> 
+                                            <b> Email Review Link </b>
+                                            <p class="text-muted small mb-0">
+                                                Send a multi-tenant customer review link email via queue job when a booking is marked completed.
+                                                <a href="{{ route('review_builder.index') }}" class="text-primary font-weight-bold ml-1">Customize Review Form</a>
+                                            </p>
+                                        </div>
+
+                                        <div class="col-lg-6">
+
+                                            <label class="switch" style="float: right;">
+
+                                                <input type="checkbox" id="review-email-{{$settings->company_id}}"
+
+                                                    onclick="changeReviewEmailStatus(event.target, {{ $settings->company_id }});"
+
+                                                    {{(!empty($settings->review_email_permission)) ? 'checked' : ''}}>
+
+                                                <span class="slider round"></span>
+
+                                            </label>
+
+                                        </div>
+
+                                    </div>
+
+                                </div>
+
+                            </div>
+
                         </div>
 
                         <!-- Booking Settings Pane -->
@@ -1785,6 +1821,28 @@ function changeCompleteEmailStatus(_this, id) {
             } else {
                 showDangerToast(result.error);
             }
+        }
+    });
+}
+
+function changeReviewEmailStatus(_this, id) {
+    var status = $(_this).prop('checked') == true ? 1 : 0;
+    $.ajax({
+        url: "{{ url('review-email-status') }}",
+        type: 'GET',
+        data: {
+            id: id,
+            review_email_permission: status
+        },
+        success: function(result) {
+            if(result.success){
+                showSuccessToast(result.success);
+            } else {
+                showDangerToast(result.error || 'Failed to update setting.');
+            }
+        },
+        error: function() {
+            showDangerToast('Failed to update review link setting.');
         }
     });
 }

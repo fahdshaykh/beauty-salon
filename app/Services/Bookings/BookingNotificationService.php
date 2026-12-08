@@ -4,6 +4,7 @@ namespace App\Services\Bookings;
 
 use App\ServiceBooking;
 use App\Customer;
+use App\Jobs\SendReviewRequestEmailJob;
 use App\Mail\BookingMailable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
@@ -234,6 +235,29 @@ class BookingNotificationService
             }
         } catch (\Exception $e) {
             Log::error('Booking completion email error: ' . $e->getMessage());
+        }
+    }
+
+    /**
+     * Queue a multi-tenant review request email when booking is completed.
+     */
+    public function queueReviewRequestEmail(int $bookingId, int $companyId, bool $forceResend = false): void
+    {
+        $setting = DB::table('company_settings')->where('company_id', $companyId)->first();
+        if (!$setting || empty($setting->review_email_permission)) {
+            return;
+        }
+
+        try {
+            $pendingDispatch = SendReviewRequestEmailJob::dispatch($bookingId, $companyId, $forceResend);
+
+            // Space out automatic review emails when completion email is also enabled
+            // to avoid SMTP per-second rate limits (e.g. Mailtrap testing plan 550 5.7.0).
+            if (!$forceResend && !empty($setting->complete_booking_email_permission)) {
+                $pendingDispatch->delay(now()->addSeconds(10));
+            }
+        } catch (\Throwable $e) {
+            Log::error('Queue review request email error: ' . $e->getMessage());
         }
     }
 

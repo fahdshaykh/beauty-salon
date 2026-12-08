@@ -975,6 +975,7 @@ class ServiceBookingController extends Controller
 
         if ((int)$status === 3) {
             $this->notificationService->sendCompletionEmail($invoice, auth()->user()->company_id);
+            $this->notificationService->queueReviewRequestEmail((int) $invoice, (int) auth()->user()->company_id);
         }
 
         return response()->json(['success' => 'Status changed successfully']);
@@ -1309,6 +1310,7 @@ class ServiceBookingController extends Controller
 
             if ((string)$status === '3') {
                 $this->notificationService->sendCompletionEmail($id, auth()->user()->company_id);
+                $this->notificationService->queueReviewRequestEmail((int) $id, (int) auth()->user()->company_id);
             }
 
             $startedAt = !empty($timing['in_progress_at']) ? Carbon::parse($timing['in_progress_at']) : null;

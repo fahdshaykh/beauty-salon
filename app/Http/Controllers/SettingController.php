@@ -322,6 +322,19 @@ class SettingController extends Controller
         return response()->json(['success' => 'Status changed successfully.']);
     }
 
+    public function review_email_status(Request $request)
+    {
+        $companyId = auth()->user()->company_id;
+        $status = (int) $request->input('review_email_permission', 0) === 1 ? 1 : 0;
+
+        DB::table('company_settings')->where('company_id', $companyId)->update([
+            'review_email_permission' => $status,
+            'updated_at'              => now(),
+        ]);
+
+        return response()->json(['success' => 'Review link email setting updated successfully.']);
+    }
+
     public function advance_payment_setting_status(Request $request)
     {
         $id = $request->id;
